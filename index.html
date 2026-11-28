@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.46</title>
+<title>Eye Suite Stats v0.47</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.46</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.47</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -232,7 +232,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.46</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.47</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -518,18 +518,18 @@ const METRICS = {
   return_rate: { label: 'Came back', field: 'new_players', unit: 'pct',
     period: () => null, split: () => { const o = {}; APPS.forEach(a => { const r = state.data.retention.filter(x => x.app === a.id && x.cohort_day < state.data.today); o[a.id] = sumOf(r, 'new_players') ? 100 * sumOf(r, 'came_back') / sumOf(r, 'new_players') : null; }); return o; },
     allTime: () => { const r = state.data.retention.filter(x => inApp(x) && x.cohort_day < state.data.today); const n = sumOf(r, 'new_players'); return n ? 100 * sumOf(r, 'came_back') / n : null; },
-    help: 'Share of new players (last 60 days, before today) who opened the app again on a later day.', extra: extraActive },
+    help: 'Share of new players (last 60 days, before today) who opened the app again on a later day.', noByApp: true, periodLabel: 'First opened in the last 60 days', extra: () => extraReturn(1) },
   // Week-1 retention: only players who first opened at least 7 days ago can
   // have come back a week later, so younger players are left out of the %.
   return_week: { label: 'Back day 7+', field: 'new_players', unit: 'pct',
     period: () => null, split: () => { const o = {}; APPS.forEach(a => { const r = weekCohorts().filter(x => x.app === a.id); o[a.id] = sumOf(r, 'new_players') ? 100 * sumOf(r, 'back_week_plus') / sumOf(r, 'new_players') : null; }); return o; },
     allTime: () => { const r = weekCohorts().filter(inApp); const n = sumOf(r, 'new_players'); return n ? 100 * sumOf(r, 'back_week_plus') / n : null; },
-    help: 'Share of new players who opened the app again on day 7 or later after their first day. Only players who first opened at least 7 days ago are counted, so recent players don\'t pull it down. Covers players who first opened in the last 60 days.', extra: extraActive },
+    help: 'Share of new players who opened the app again on day 7 or later after their first day. Only players who first opened at least 7 days ago are counted, so recent players don\'t pull it down. Covers players who first opened in the last 60 days.', noByApp: true, periodLabel: 'First opened in the last 60 days', extra: () => extraReturn(7) },
   // v0.35: month-1 retention: only players who first opened 30+ days ago count.
   return_month: { label: 'Back day 30+', field: 'new_players', unit: 'pct',
     period: () => null, split: () => { const o = {}; APPS.forEach(a => { const r = monthCohorts().filter(x => x.app === a.id); o[a.id] = sumOf(r, 'new_players') ? 100 * sumOf(r, 'back_month_plus') / sumOf(r, 'new_players') : null; }); return o; },
     allTime: () => { const r = monthCohorts().filter(inApp); const n = sumOf(r, 'new_players'); return n ? 100 * sumOf(r, 'back_month_plus') / n : null; },
-    help: 'Share of new players who opened the app again on day 30 or later after their first day. Only players who first opened at least 30 days ago are counted, so recent players don\'t pull it down. Covers players who first opened in the last 60 days; visit records start on 20 Oct 2026, so this fills in from players who first opened from then on. A dash means no app\'s players are old enough yet.', extra: extraActive },
+    help: 'Share of new players who opened the app again on day 30 or later after their first day. Only players who first opened at least 30 days ago are counted, so recent players don\'t pull it down. Covers players who first opened in the last 60 days; visit records start on 20 Oct 2026, so this fills in from players who first opened from then on. A dash means no app\'s players are old enough yet.', noByApp: true, periodLabel: 'First opened in the last 60 days', extra: () => extraReturn(30) },
   played_1_plus: { label: 'Played 1+ round (ever)', field: 'played_1_plus', allTimeOnly: true,
     period: () => null,
     split: () => { const o = {}; state.data.totals.forEach(t => o[t.app] = t.played_1_plus); return o; },
@@ -1286,14 +1286,14 @@ function renderDetail(k){
   const per = [['Today', 'today'], ['Yesterday', 'yesterday'], ['This week', 'week'], ['Last 7 days', 'last7'], ['Last 30 days', 'last30']];
   const periodsHtml = (m.unit === 'pct' || m.allTimeOnly ? [] : per.map(([l, p]) => `<div class="period"><b>${show(m, m.period(p))}</b><span>${l}</span></div>`))
     .concat(`<div class="period"><b>${show(m, m.allTime())}</b><span>${m.periodLabel || 'All time'}</span></div>`).join('');
-  const field = ['avg_time', 'played_1_plus', 'played_3_plus', 'played_10_plus', 'return_week', 'ads_per_player', 'carry_on'].includes(k) ? null : m.field;
+  const field = ['avg_time', 'played_1_plus', 'played_3_plus', 'played_10_plus', 'return_rate', 'return_week', 'return_month', 'ads_per_player', 'carry_on'].includes(k) ? null : m.field;
   const chart = field ? `<div class="card"><h3>${m.label} per day, last ${DAYS} days</h3>${barChart(seriesFor(field, shownApps()), shownApps())}${legend(shownApps())}</div>` : '';
   main.innerHTML = `<div class="detail">
     <div class="dhead"><button class="btn" id="back" type="button">‹ All figures</button><h2>${m.label}${state.app === 'all' ? '' : ' · ' + appName(state.app)}</h2></div>
     <p class="sub" style="margin:0">${esc(m.help)}</p>
     <div class="periods">${periodsHtml}</div>
     ${chart}
-    <div class="card"><h3>By app</h3><div class="tbl">${byAppTable(m)}</div></div>
+    ${m.noByApp ? '' : `<div class="card"><h3>By app</h3><div class="tbl">${byAppTable(m)}</div></div>`}
     ${m.extra ? m.extra() : ''}
   </div>`;
   document.getElementById('back').addEventListener('click', closeDetail);
@@ -1377,6 +1377,35 @@ function cohortCard(){
   const wk = weekCohorts().filter(inApp), wkN = sumOf(wk, 'new_players'), wkB = sumOf(wk, 'back_week_plus');
   return `<div class="card"><h3>New players by the day they first opened${chip('Last 30 days shown')}</h3><p class="hint">A dash means it's too soon to tell: next day fills in after a day, day 7+ after 7 days.${wkN ? ` <b>Back day 7+: ${fmt(wkB)} of ${fmt(wkN)} players who first opened 7+ days ago (${pct(wkB, wkN)}).</b>` : ''}</p>
       ${table([{ label: 'First opened', v: r => dayLabel(r.key) }, { label: 'New', n: 1, v: r => fmt(r.new_players) }, { label: 'Back next day', n: 1, v: r => after(r, 'back_day_1', 1) }, { label: 'Back day 7+', n: 1, v: r => r.back_week_plus === undefined ? '–' : after(r, 'back_week_plus', 7) }, { label: 'Ever came back', n: 1, v: r => after(r, 'came_back', 1) }], byDay.slice(0, 30), 'No new players yet.')}</div>`;
+}
+// v0.47: the "Came back", "Back day 7+" and "Back day 30+" screens: how many players count,
+// how many came back, what they have played since and whether they still play (get_dashboard_stats.returners)
+function extraReturn(n){
+  if (!state.data.returners) return `<div class="card"><div class="empty">Not set up yet: run <code>dashboard/dashboard-v0.47-returners.sql</code> in Supabase's SQL Editor.</div></div>` + cohortCard();
+  const R = state.data.returners.filter(r => r.n === n && inApp(r));
+  const name = n === 1 ? 'Came back' : `Back day ${n}+`, since = n === 1 ? 'after day 1' : `from day ${n}`;
+  const intro = n === 1 ? '<b>Back</b> = opened the app again on any later day'
+    : `<b>Back</b> = opened the app again ${n} or more days after their first day; <b>Per player</b> = rounds per player who came back`;
+  const F = ['eligible', 'back', 'back_rounds', 'back_days', 'back_active_7d'];
+  const T = F.reduce((o, f) => (o[f] = sumOf(R, f), o), {});
+  const per = (a, b) => b ? num1(a / b) : '–';
+  const soft = v => ` <small style="font-size:14px;font-weight:600;color:var(--soft)">${v}</small>`;
+  const box = (v, l) => `<div class="period"><b>${v}</b><span>${l}</span></div>`;
+  const ds = n === 1 ? 'day' : 'days';
+  const summary = !T.eligible ? `<div class="card"><div class="empty">No players are old enough yet: this needs players who first opened at least ${n} ${ds} ago (and within the last 60 days).</div></div>`
+    : `<div class="card"><h3>The numbers behind it${chip('First opened in the last 60 days')}</h3>
+      <p class="hint">Only players who first opened at least ${n} ${ds} ago can count, so newer players are left out. <b>Rounds</b> and <b>days played</b> are counted ${since} (main-game rounds; a day counts if they opened or played). <b>Still playing</b> = opened or played in the last 7 days.${n === 30 ? ' Visit records start on 20 Oct 2026 and only players who first opened 30 to 59 days ago count, so this is still a small group and will grow.' : ''}</p>
+      <div class="periods">${box(fmt(T.eligible), 'Old enough to count')}${box(fmt(T.back) + soft(pct(T.back, T.eligible)), name)}${box(fmt(T.back_rounds), `Rounds ${since}`)}${box(per(T.back_rounds, T.back), 'Rounds per returner')}${box(per(T.back_days, T.back), 'Days played per returner')}${box(fmt(T.back_active_7d) + (T.back ? soft(pct(T.back_active_7d, T.back)) : ''), 'Still playing (last 7 days)')}</div></div>`;
+  // short headings so the table fits a phone: Players = old enough to count, Back = came back, Rounds = rounds since day n
+  const cols = first => [first, { label: 'Players', n: 1, v: r => fmt(r.eligible) }, { label: 'Back', n: 1, v: r => `${fmt(r.back)}&nbsp;<span style="color:var(--soft)">${pct(r.back, r.eligible)}</span>` },
+    { label: 'Rounds', n: 1, v: r => fmt(r.back_rounds) }, { label: 'Per player', n: 1, v: r => per(r.back_rounds, r.back) },
+    { label: 'Still playing', n: 1, v: r => r.back ? `${fmt(r.back_active_7d)} <span style="color:var(--soft)">${pct(r.back_active_7d, r.back)}</span>` : '–' }];
+  const byApp = grouped(R, r => r.app, F).map(r => ({ ...r, app: r.key })).sort((a, b) => b.eligible - a.eligible);
+  const byWeek = grouped(R, r => r.cohort_week, F).sort((a, b) => a.key < b.key ? 1 : -1);
+  return `${summary}
+    ${T.eligible && state.app === 'all' ? `<div class="card"><h3>By app${chip(name)}</h3><p class="hint"><b>Players</b> = old enough to count · <b>Back</b> = ${name.toLowerCase()} · <b>Rounds</b> = rounds they've played ${since} · <b>Still playing</b> = of those back, played in the last 7 days.</p>${table(cols({ label: 'App', v: appCell }), byApp)}</div>` : ''}
+    ${T.eligible ? `<div class="card"><h3>By the week they first opened${chip(name)}</h3><p class="hint">Players grouped by the week (Monday to Sunday) of their first open; ${intro}. A week only appears once some of its players are old enough to count.</p>${table(cols({ label: 'First opened', v: r => 'w/c ' + dayLabel(r.key) }), byWeek)}</div>` : ''}
+    ${cohortCard()}`;
 }
 function extraNewPlayers(){
   const ver = state.data.versions.filter(inApp);
