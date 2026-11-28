@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.47</title>
+<title>Eye Suite Stats v0.48</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.47</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.48</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -232,7 +232,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.47</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.48</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -1368,20 +1368,25 @@ function localeCard(){
   return `<div class="card"><h3>Phone language / country${chip('All time · top 15')}</h3><p class="hint">The phone's language setting, not its location.</p>
       ${table([{ label: 'Setting', v: r => esc(r.key) }, { label: 'Players', n: 1, v: r => fmt(r.players) }], loc)}</div>`;
 }
-function cohortCard(){
+// v0.48: cohortCard(30) (the Back day 30+ screen) shows all 60 days and a Back day 30+ column
+function cohortCard(n){
+  const m30 = n === 30, shown = m30 ? 60 : 30;
   const ret = state.data.retention.filter(inApp);
-  const byDay = grouped(ret, r => r.cohort_day, ['new_players', 'back_day_1', 'back_week_plus', 'came_back']).sort((a, b) => a.key < b.key ? 1 : -1);
+  const byDay = grouped(ret, r => r.cohort_day, ['new_players', 'back_day_1', 'back_week_plus', 'back_month_plus', 'came_back']).sort((a, b) => a.key < b.key ? 1 : -1);
   // A cohort can only be judged on day N once N days have passed; until then show '–'.
   const age = r => Math.round((new Date(state.data.today + 'T12:00:00Z') - new Date(r.key + 'T12:00:00Z')) / 864e5);
   const after = (r, f, n) => age(r) < n ? '<span title="Too soon to tell">–</span>' : `${fmt(r[f])} (${pct(r[f], r.new_players)})`;
-  const wk = weekCohorts().filter(inApp), wkN = sumOf(wk, 'new_players'), wkB = sumOf(wk, 'back_week_plus');
-  return `<div class="card"><h3>New players by the day they first opened${chip('Last 30 days shown')}</h3><p class="hint">A dash means it's too soon to tell: next day fills in after a day, day 7+ after 7 days.${wkN ? ` <b>Back day 7+: ${fmt(wkB)} of ${fmt(wkN)} players who first opened 7+ days ago (${pct(wkB, wkN)}).</b>` : ''}</p>
-      ${table([{ label: 'First opened', v: r => dayLabel(r.key) }, { label: 'New', n: 1, v: r => fmt(r.new_players) }, { label: 'Back next day', n: 1, v: r => after(r, 'back_day_1', 1) }, { label: 'Back day 7+', n: 1, v: r => r.back_week_plus === undefined ? '–' : after(r, 'back_week_plus', 7) }, { label: 'Ever came back', n: 1, v: r => after(r, 'came_back', 1) }], byDay.slice(0, 30), 'No new players yet.')}</div>`;
+  const wk = (m30 ? monthCohorts() : weekCohorts()).filter(inApp), wkN = sumOf(wk, 'new_players'), wkB = sumOf(wk, m30 ? 'back_month_plus' : 'back_week_plus');
+  const d = m30 ? 30 : 7;
+  return `<div class="card"><h3>New players by the day they first opened${chip(`Last ${shown} days shown`)}</h3><p class="hint">A dash means it's too soon to tell: next day fills in after a day, day 7+ after 7 days${m30 ? ', day 30+ after 30 days, so only the older rows have a day 30+ figure' : ''}.${wkN ? ` <b>Back day ${d}+: ${fmt(wkB)} of ${fmt(wkN)} players who first opened ${d}+ days ago (${pct(wkB, wkN)}).</b>` : ''}</p>
+      ${table([{ label: 'First opened', v: r => dayLabel(r.key) }, { label: 'New', n: 1, v: r => fmt(r.new_players) }, { label: 'Back next day', n: 1, v: r => after(r, 'back_day_1', 1) }, { label: 'Back day 7+', n: 1, v: r => r.back_week_plus === undefined ? '–' : after(r, 'back_week_plus', 7) },
+        ...(m30 ? [{ label: 'Back day 30+', n: 1, v: r => r.back_month_plus === undefined ? '–' : after(r, 'back_month_plus', 30) }] : []),
+        { label: 'Ever came back', n: 1, v: r => after(r, 'came_back', 1) }], byDay.slice(0, shown), 'No new players yet.')}</div>`;
 }
 // v0.47: the "Came back", "Back day 7+" and "Back day 30+" screens: how many players count,
 // how many came back, what they have played since and whether they still play (get_dashboard_stats.returners)
 function extraReturn(n){
-  if (!state.data.returners) return `<div class="card"><div class="empty">Not set up yet: run <code>dashboard/dashboard-v0.47-returners.sql</code> in Supabase's SQL Editor.</div></div>` + cohortCard();
+  if (!state.data.returners) return `<div class="card"><div class="empty">Not set up yet: run <code>dashboard/dashboard-v0.47-returners.sql</code> in Supabase's SQL Editor.</div></div>` + cohortCard(n);
   const R = state.data.returners.filter(r => r.n === n && inApp(r));
   const name = n === 1 ? 'Came back' : `Back day ${n}+`, since = n === 1 ? 'after day 1' : `from day ${n}`;
   const intro = n === 1 ? '<b>Back</b> = opened the app again on any later day'
@@ -1405,7 +1410,7 @@ function extraReturn(n){
   return `${summary}
     ${T.eligible && state.app === 'all' ? `<div class="card"><h3>By app${chip(name)}</h3><p class="hint"><b>Players</b> = old enough to count · <b>Back</b> = ${name.toLowerCase()} · <b>Rounds</b> = rounds they've played ${since} · <b>Still playing</b> = of those back, played in the last 7 days.</p>${table(cols({ label: 'App', v: appCell }), byApp)}</div>` : ''}
     ${T.eligible ? `<div class="card"><h3>By the week they first opened${chip(name)}</h3><p class="hint">Players grouped by the week (Monday to Sunday) of their first open; ${intro}. A week only appears once some of its players are old enough to count.</p>${table(cols({ label: 'First opened', v: r => 'w/c ' + dayLabel(r.key) }), byWeek)}</div>` : ''}
-    ${cohortCard()}`;
+    ${cohortCard(n)}`;
 }
 function extraNewPlayers(){
   const ver = state.data.versions.filter(inApp);
