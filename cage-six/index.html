@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Cage Six v0.9</title>
+<title>Cage Six v1.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&display=swap" rel="stylesheet">
 <style>
@@ -105,7 +105,7 @@ th{font-size:11px;color:var(--muted);font-weight:600}
 <body>
 <div class="app">
   <header>
-    <div class="brand">Cage Six <small>v0.9</small></div>
+    <div class="brand">Cage Six <small>v1.0</small></div>
     <nav><button data-v="play" class="on">Play</button><button data-v="stats">Stats</button><button data-v="how">How it's made</button></nav>
   </header>
 
@@ -138,14 +138,14 @@ th{font-size:11px;color:var(--muted);font-weight:600}
 
   <section class="view how" id="v-how">
     <div class="card"><h3>The rules</h3>
-      <p>Every row and every column holds the digits 1–6 exactly once. The grid is divided into <b>cages</b> (heavy outlines). The small clue in a cage's corner is a target and an operation: the digits in that cage must combine to the target. For <code>−</code> and <code>÷</code> (always two-cell cages) take the larger digit first. A one-cell cage simply tells you its digit. Digits may repeat inside a cage as long as they are not in the same row or column.</p>
+      <p>Every row and every column holds the digits 1–6 exactly once. The grid is divided into <b>cages</b> (heavy outlines). The small clue in a cage's corner is a target and an operation: the digits in that cage must combine to the target. For <code>−</code> and <code>/</code> (divide; always two-cell cages) take the larger digit first. A one-cell cage simply tells you its digit. Digits may repeat inside a cage as long as they are not in the same row or column.</p>
     </div>
     <div class="card"><h3>How each puzzle is built</h3>
       <ol>
         <li><b>A seed, not a file.</b> Every puzzle is named by its level and number, e.g. <i>Hard #0042</i>. That name is hashed into a seed for a small random-number generator (mulberry32), so the same name always rebuilds exactly the same puzzle on any device. Nothing is downloaded, yet there are <b>5,000 puzzles per level — 20,000 in total</b>.</li>
         <li><b>The answer comes first.</b> A random 6×6 Latin square (every row and column 1–6) is built by randomised backtracking. This is the hidden solution.</li>
         <li><b>Cages are grown.</b> Starting from random unclaimed cells, cages "grow" into neighbouring cells until they reach a size drawn from the level's size profile. Easy uses mostly 2-cell cages and up to four free single-cell clues; Super hard uses 2- to 5-cell cages and no free clues.</li>
-        <li><b>Operations are chosen.</b> Two-cell cages get <code>+ − × ÷</code> (÷ only when it divides exactly); larger cages get <code>+</code> or <code>×</code>. The target is computed from the hidden solution.</li>
+        <li><b>Operations are chosen.</b> Two-cell cages get <code>+ − × /</code> (/ means divide, used only when it divides exactly); larger cages get <code>+</code> or <code>×</code>. The target is computed from the hidden solution.</li>
         <li><b>A logic solver grades it.</b> The puzzle is handed to a solver that only uses human-style techniques, always trying the simplest first and recording the hardest one it needed (table below).</li>
         <li><b>Keep or throw away.</b> If the grade matches the level being built, the puzzle is kept; otherwise the next seed (attempt 2, 3, …) is tried. A puzzle the solver can finish by pure logic is proved to have exactly <b>one</b> answer. Super-hard candidates are additionally checked by a brute-force counter that must find exactly one solution. Easy puzzles typically take ~9 tries, Super hard ~30.</li>
       </ol>
@@ -184,7 +184,7 @@ const HINT = (() => {
   const LINES = [];
   for (let r = 0; r < 6; r++) LINES.push({ name: `row ${r + 1}`, cells: [0, 1, 2, 3, 4, 5].map(c => r * 6 + c) });
   for (let c = 0; c < 6; c++) LINES.push({ name: `column ${c + 1}`, cells: [0, 1, 2, 3, 4, 5].map(r => r * 6 + c) });
-  const opSym = op => op === '-' ? '−' : op;
+  const opSym = op => op === '-' ? '−' : op === '÷' ? '/' : op;
   const cname = cg => `${cg.t}${opSym(cg.op)}`;
 
   function tuples(cg, cand) {
@@ -847,7 +847,7 @@ function buildBoard() {
     d.style.borderTop = r === 0 ? '0' : owner[i] === owner[i - 6] ? '1px solid var(--line)' : '2.5px solid var(--ink)';
     d.style.borderLeft = c === 0 ? '0' : owner[i] === owner[i - 1] ? '1px solid var(--line)' : '2.5px solid var(--ink)';
     const cg = puz.cages[owner[i]];
-    if (cg.cells[0] === i) d.innerHTML = `<span class="lbl">${cg.t}${cg.op === '-' ? '−' : cg.op}</span>`;
+    if (cg.cells[0] === i) d.innerHTML = `<span class="lbl">${cg.t}${cg.op === '-' ? '−' : cg.op === '÷' ? '/' : cg.op}</span>`;
     d.insertAdjacentHTML('beforeend', '<div class="notes"></div><span class="v"></span>');
     d.dataset.i = i;
     b.appendChild(d); cells.push(d);
