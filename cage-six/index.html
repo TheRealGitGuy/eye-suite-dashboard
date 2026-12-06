@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Cage Six v1.0</title>
+<title>Cage Six v1.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&display=swap" rel="stylesheet">
 <style>
@@ -105,7 +105,7 @@ th{font-size:11px;color:var(--muted);font-weight:600}
 <body>
 <div class="app">
   <header>
-    <div class="brand">Cage Six <small>v1.0</small></div>
+    <div class="brand">Cage Six <span id="offbadge" style="display:none;font:600 11px 'DM Sans',system-ui,sans-serif;color:var(--easy);border:1.5px solid var(--easy);padding:1px 7px;border-radius:20px;letter-spacing:0;align-self:center;white-space:nowrap"></span><small>v1.1</small></div>
     <nav><button data-v="play" class="on">Play</button><button data-v="stats">Stats</button><button data-v="how">How it's made</button></nav>
   </header>
 
@@ -1037,7 +1037,7 @@ function renderStats() {
     <p class="store">Best times count only solves with no hints.</p></div>
   <div class="card"><h3>Storage</h3><p class="store">Saving to: <b>${Store.mode}</b>. Nothing leaves this device.</p>
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${installEvt ? '<button class="btn" id="installbtn">Install as app</button>' : ''}<button class="btn danger" id="resetall">Reset all stats</button></div>
-    <p class="store" style="margin:10px 0 0">${matchMedia('(display-mode: standalone)').matches ? 'Running as an installed app.' : 'To install: Chrome menu ⋮ → Install app (or Add to home screen).'}</p></div>`;
+    <p class="store" style="margin:10px 0 0">${matchMedia('(display-mode: standalone)').matches ? 'Running as an installed app.' : 'To install: Chrome menu ⋮ → Install app (or Add to home screen).'}<br>Offline play: <b>${offlineState === 'ready' ? 'ready, all files are saved on this device' : offlineState === 'pending' ? 'saving files, keep the app open for a few seconds' : 'not available here'}</b>.</p></div>`;
   const ib = $('installbtn'); if (ib) ib.onclick = async () => { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; renderStats(); };
   $('resetall').onclick = () => modal('<h2>Reset everything?</h2><p>This clears all stats, solved puzzles and saved grids on this device.</p>',
     [['Cancel', 'alt', closeModal], ['Reset', 'danger', () => {
@@ -1062,12 +1062,31 @@ $('board').addEventListener('click', e => { const i = cellFromEvent(e); if (i >=
 $('board').addEventListener('touchstart', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false }); // no pinch on the grid
 
 // ---------- Install / offline ----------
-let installEvt = null;
+let installEvt = null, offlineState = '';
+function updateOfflineBadge() {
+  const b = document.getElementById('offbadge'); if (!b) return;
+  const off = navigator.onLine === false;
+  b.textContent = offlineState === 'ready' ? 'Offline ✓' : offlineState === 'pending' ? 'Saving…' : off ? 'Offline' : '';
+  b.title = offlineState === 'ready' ? 'Saved on this device: works without internet' : 'Saving files for offline play';
+  b.style.display = b.textContent ? '' : 'none';
+  if (view === 'stats') renderStats();
+}
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (view === 'stats') renderStats(); });
 window.addEventListener('appinstalled', () => { installEvt = null; toast('Cage Six installed'); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  try {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (!e.data || !e.data.type) return;
+      const was = offlineState; offlineState = e.data.type === 'offline-ready' ? 'ready' : 'pending';
+      updateOfflineBadge();
+      if (offlineState === 'ready' && was === 'pending') toast('Saved on this device: Cage Six now works offline');
+    });
+    navigator.serviceWorker.ready.then(r => { offlineState = offlineState || 'pending'; updateOfflineBadge(); r.active && r.active.postMessage('status'); });
+    setInterval(() => navigator.serviceWorker.controller && navigator.serviceWorker.controller.postMessage('status'), 15000);
+  } catch (e) {}
 }
+window.addEventListener('online', updateOfflineBadge); window.addEventListener('offline', updateOfflineBadge);
 
 // ---------- Wiring ----------
 $('pad').innerHTML = [1, 2, 3, 4, 5, 6].map(v => `<button data-n="${v}">${v}</button>`).join('');
