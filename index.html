@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.51</title>
+<title>Eye Suite Stats v0.52</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.51</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.52</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -232,7 +232,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.51</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.52</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -289,7 +289,7 @@ const store = {
   get(k, d){ try { const v = localStorage.getItem('eyestats_' + k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
   set(k, v){ try { localStorage.setItem('eyestats_' + k, JSON.stringify(v)); } catch(e){} },
 };
-let state = { app: store.get('app', 'all'), includeTests: store.get('incTests', false), section: normSection(store.get('section', 'overview')), view: null, data: null, day: null, dayCache: {}, srcPer: store.get('srcPer', 'all') };
+let state = { app: store.get('app', 'all'), includeTests: store.get('incTests', false), section: normSection(store.get('section', 'overview')), view: null, data: null, day: null, dayCache: {}, srcPer: store.get('srcPer', 'all'), cohortGroup: store.get('cohortGroup', 'day') };
 
 const fmt = n => (n === null || n === undefined || Number.isNaN(n)) ? '–' : Math.round(n).toLocaleString('en-GB');
 const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
@@ -517,8 +517,8 @@ const METRICS = {
     allTime: () => sumOf(totals(), 'ad_log_failures'),
     help: 'Ads that failed to load or show, and ads failing to start up, from the ad log (each failure counted once). A failed consent check isn\'t counted: the apps start ads anyway.', extra: extraAdLog },
   return_rate: { label: 'Came back', field: 'new_players', unit: 'pct',
-    period: () => null, split: () => { const o = {}; APPS.forEach(a => { const r = state.data.retention.filter(x => x.app === a.id && x.cohort_day < state.data.today); o[a.id] = sumOf(r, 'new_players') ? 100 * sumOf(r, 'came_back') / sumOf(r, 'new_players') : null; }); return o; },
-    allTime: () => { const r = state.data.retention.filter(x => inApp(x) && x.cohort_day < state.data.today); const n = sumOf(r, 'new_players'); return n ? 100 * sumOf(r, 'came_back') / n : null; },
+    period: () => null, split: () => { const o = {}; APPS.forEach(a => { const r = ret60().filter(x => x.app === a.id && x.cohort_day < state.data.today); o[a.id] = sumOf(r, 'new_players') ? 100 * sumOf(r, 'came_back') / sumOf(r, 'new_players') : null; }); return o; },
+    allTime: () => { const r = ret60().filter(x => inApp(x) && x.cohort_day < state.data.today); const n = sumOf(r, 'new_players'); return n ? 100 * sumOf(r, 'came_back') / n : null; },
     help: 'Share of new players (last 60 days, before today) who opened the app again on a later day.', noByApp: true, periodLabel: 'First opened in the last 60 days', extra: () => extraReturn(1) },
   // Week-1 retention: only players who first opened at least 7 days ago can
   // have come back a week later, so younger players are left out of the %.
@@ -560,9 +560,11 @@ const METRICS = {
     help: `Times a player ran out of lives, watched the rewarded ad and carried on, in the last ${FEATURE_DAYS} days (from the game records). The Ads tab has how often the offer was shown and tapped.`, extra: () => carryOnCard() },
 };
 // Cohorts old enough to have had a day 7 (first opened 7+ days ago).
-function weekCohorts(){ const cut = addDays(state.data.today, -7); return state.data.retention.filter(x => x.cohort_day <= cut && x.back_week_plus !== undefined); }
+// v0.52: retention now holds 180 days of cohorts; the tiles and their screens stay on the last 60
+function ret60(){ const from = addDays(state.data.today, -59); return state.data.retention.filter(x => x.cohort_day >= from); }
+function weekCohorts(){ const cut = addDays(state.data.today, -7); return ret60().filter(x => x.cohort_day <= cut && x.back_week_plus !== undefined); }
 // v0.35: cohorts old enough to have had a day 30 (first opened 30+ days ago).
-function monthCohorts(){ const cut = addDays(state.data.today, -30); return state.data.retention.filter(x => x.cohort_day <= cut && x.back_month_plus !== undefined); }
+function monthCohorts(){ const cut = addDays(state.data.today, -30); return ret60().filter(x => x.cohort_day <= cut && x.back_month_plus !== undefined); }
 function allTimeSplit(m){
   const o = {}, keep = state.app;
   APPS.forEach(a => { state.app = a.id; o[a.id] = m.allTime(); });
@@ -868,6 +870,8 @@ function render(){
 document.getElementById('main').addEventListener('click', e => {   // v0.9: a day's bar opens that day
   const bar = e.target.closest && e.target.closest('rect[data-day]');
   if (bar) goToDay(bar.dataset.day);
+  const cg = e.target.closest && e.target.closest('[data-cohortgroup] button');   // v0.52: cohort Day / Week
+  if (cg) { state.cohortGroup = cg.dataset.v; store.set('cohortGroup', state.cohortGroup); render(); }
   const sp = e.target.closest && e.target.closest('[data-srcper] button');   // v0.44: sources period
   if (sp) { state.srcPer = sp.dataset.v; store.set('srcPer', state.srcPer); render(); }
 });
@@ -1381,20 +1385,31 @@ function localeCard(){
   return `<div class="card"><h3>Phone language / country${chip('All time · top 15')}</h3><p class="hint">The phone's language setting, not its location.</p>
       ${table([{ label: 'Setting', v: r => esc(r.key) }, { label: 'Players', n: 1, v: r => fmt(r.players) }], loc)}</div>`;
 }
-// v0.48: cohortCard(30) (the Back day 30+ screen) shows all 60 days and a Back day 30+ column
+// v0.52: up to 180 days, Day or Week view (Monday weeks), Back day 30+ column always shown.
+// A day can only be judged on day N once N days have passed; a week's figure for day N uses only its
+// days that are old enough (the dash shows when none are), so part-weeks are never under-counted.
 function cohortCard(n){
-  const m30 = n === 30, shown = m30 ? 60 : 30;
-  const ret = state.data.retention.filter(inApp);
-  const byDay = grouped(ret, r => r.cohort_day, ['new_players', 'back_day_1', 'back_week_plus', 'back_month_plus', 'came_back']).sort((a, b) => a.key < b.key ? 1 : -1);
-  // A cohort can only be judged on day N once N days have passed; until then show '–'.
-  const age = r => Math.round((new Date(state.data.today + 'T12:00:00Z') - new Date(r.key + 'T12:00:00Z')) / 864e5);
-  const after = (r, f, n) => age(r) < n ? '<span title="Too soon to tell">–</span>' : `${fmt(r[f])} (${pct(r[f], r.new_players)})`;
+  const m30 = n === 30, byWeek = state.cohortGroup === 'week';
+  const ret = state.data.retention.filter(inApp), today = state.data.today;
+  const age = day => Math.round((new Date(today + 'T12:00:00Z') - new Date(day + 'T12:00:00Z')) / 864e5);
+  const F = ['new_players', 'back_day_1', 'back_week_plus', 'back_month_plus', 'came_back'];
+  const days = grouped(ret, r => r.cohort_day, F);
+  const monday = day => { const d = new Date(day + 'T12:00:00Z'), w = (d.getUTCDay() + 6) % 7; return addDays(day, -w); };
+  const groups = new Map();
+  days.forEach(r => { const k = byWeek ? monday(r.key) : r.key; (groups.get(k) || groups.set(k, []).get(k)).push(r); });
+  const rows = [...groups.entries()].map(([key, ds]) => ({ key, ds, new_players: sumOf(ds, 'new_players') })).sort((a, b) => a.key < b.key ? 1 : -1).slice(0, byWeek ? 26 : 180);
+  const after = (r, f, nDays) => { const ok = r.ds.filter(x => age(x.key) >= nDays && x[f] !== undefined);
+    if (!ok.length) return '<span title="Too soon to tell">–</span>';
+    const b = sumOf(ok, f), base = sumOf(ok, 'new_players'), part = ok.length < r.ds.length;
+    return `${fmt(b)} (${pct(b, base)})${part ? '<span class="sub" title="Only the days in this week that are old enough"> *</span>' : ''}`; };
   const wk = (m30 ? monthCohorts() : weekCohorts()).filter(inApp), wkN = sumOf(wk, 'new_players'), wkB = sumOf(wk, m30 ? 'back_month_plus' : 'back_week_plus');
   const d = m30 ? 30 : 7;
-  return `<div class="card"><h3>New players by the day they first opened${chip(`Last ${shown} days shown`)}</h3><p class="hint">A dash means it's too soon to tell: next day fills in after a day, day 7+ after 7 days${m30 ? ', day 30+ after 30 days, so only the older rows have a day 30+ figure' : ''}.${wkN ? ` <b>Back day ${d}+: ${fmt(wkB)} of ${fmt(wkN)} players who first opened ${d}+ days ago (${pct(wkB, wkN)}).</b>` : ''}</p>
-      ${table([{ label: 'First opened', v: r => dayLabel(r.key) }, { label: 'New', n: 1, v: r => fmt(r.new_players) }, { label: 'Back next day', n: 1, v: r => after(r, 'back_day_1', 1) }, { label: 'Back day 7+', n: 1, v: r => r.back_week_plus === undefined ? '–' : after(r, 'back_week_plus', 7) },
-        ...(m30 ? [{ label: 'Back day 30+', n: 1, v: r => r.back_month_plus === undefined ? '–' : after(r, 'back_month_plus', 30) }] : []),
-        { label: 'Ever came back', n: 1, v: r => after(r, 'came_back', 1) }], byDay.slice(0, shown), 'No new players yet.')}</div>`;
+  const seg = `<div class="flctl" style="margin-bottom:8px"><span class="seg" data-cohortgroup>${[['day', 'Day'], ['week', 'Week']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${(byWeek ? 'week' : 'day') === v}">${l}</button>`).join('')}</span></div>`;
+  return `<div class="card"><h3>New players by the ${byWeek ? 'week' : 'day'} they first opened${chip(byWeek ? 'Up to 26 weeks' : 'Up to 180 days')}</h3><p class="hint">A dash means it's too soon to tell: next day fills in after a day, day 7+ after 7 days, day 30+ after 30 days.${byWeek ? ' Weeks run Monday to Sunday; a * means only the week\'s days that are old enough are counted in that figure.' : ''} Usage records start on 19 Oct 2026, so that first ${byWeek ? 'week' : 'day'} also holds everyone who already had the app.${wkN ? ` <b>Back day ${d}+: ${fmt(wkB)} of ${fmt(wkN)} players who first opened ${d}+ days ago in the last 60 days (${pct(wkB, wkN)}).</b>` : ''}</p>
+      ${seg}${table([{ label: byWeek ? 'Week of' : 'First opened', v: r => byWeek ? 'w/c ' + dayLabel(r.key) : dayLabel(r.key) }, { label: 'New', n: 1, v: r => fmt(r.new_players) },
+        { label: 'Back next day', n: 1, v: r => after(r, 'back_day_1', 1) }, { label: 'Back day 7+', n: 1, v: r => after(r, 'back_week_plus', 7) },
+        { label: 'Back day 30+', n: 1, v: r => after(r, 'back_month_plus', 30) },
+        { label: 'Ever came back', n: 1, v: r => after(r, 'came_back', 1) }], rows, 'No new players yet.')}</div>`;
 }
 // v0.47: the "Came back", "Back day 7+" and "Back day 30+" screens: how many players count,
 // how many came back, what they have played since and whether they still play (get_dashboard_stats.returners)
