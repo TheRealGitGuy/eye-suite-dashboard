@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.49</title>
+<title>Eye Suite Stats v0.50</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.49</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.50</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -232,7 +232,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.49</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.50</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -434,6 +434,7 @@ function seriesFor(field, apps){
 const shownApps = () => state.app === 'all' ? APPS.map(a => a.id) : [state.app];
 function addDays(d, n){ const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 const uniques = () => state.data.uniques.filter(inApp);
+const UNIQ_KEY = { today: 'today', yesterday: 'yesterday', week: 'this_week', lastWeek: 'last_week_to_date', last7: 'last_7', last30: 'last_30' };   // v0.50
 const totals = () => state.data.totals.filter(inApp);
 const sumOf = (rows, f) => rows.reduce((t, r) => t + (Number(r[f]) || 0), 0);
 
@@ -459,10 +460,10 @@ const METRICS = {
     allTime: () => sumOf(totals(), 'players_seen'),
     help: 'Phones that opened an app for the first time (with usage stats on).', extra: extraNewPlayers },
   active_players: { label: 'Active players', field: 'active_players',
-    period: (p) => p === 'today' || p === 'week' || p === 'last7' || p === 'last30'
-      ? sumOf(uniques(), { today: 'today', week: 'this_week', last7: 'last_7', last30: 'last_30' }[p])
-      : sumDays('active_players', ...periods()[p]),
-    split: (p) => { const k = { today: 'today', week: 'this_week', last7: 'last_7', last30: 'last_30' }[p] || 'today';
+    // v0.50: every period counts each phone once (yesterday and same days last week used to add up daily counts,
+    // so a player on 3 days counted 3 times in the "same days last week" comparison)
+    period: (p) => { const k = UNIQ_KEY[p]; return k && uniques().some(u => u[k] !== undefined) ? sumOf(uniques(), k) : sumDays('active_players', ...periods()[p]); },
+    split: (p) => { const k = UNIQ_KEY[p] || 'today';
       const o = {}; state.data.uniques.forEach(u => o[u.app] = u[k]); return o; },
     allTime: () => sumOf(uniques(), 'all_time'),
     help: 'Different phones that opened an app. A player using two apps counts once in each.', extra: extraActive },
