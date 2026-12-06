@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.53</title>
+<title>Eye Suite Stats v0.54</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.53</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.54</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -232,7 +232,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.53</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.54</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -1423,7 +1423,7 @@ function extraReturn(n){
   const name = n === 1 ? 'Came back' : `Back day ${n}+`, since = n === 1 ? 'after day 1' : `from day ${n}`;
   const intro = n === 1 ? '<b>Back</b> = opened the app again on any later day'
     : `<b>Back</b> = opened the app again ${n} or more days after their first day; <b>Per player</b> = rounds per player who came back`;
-  const F = ['eligible', 'back', 'back_rounds', 'back_days', 'back_active_7d'];
+  const F = ['eligible', 'back', 'back_rounds', 'back_days', 'back_active_7d', 'back_ads'];   // v0.54: + ads shown
   const T = F.reduce((o, f) => (o[f] = sumOf(R, f), o), {});
   const per = (a, b) => b ? num1(a / b) : '–';
   const soft = v => ` <small style="font-size:14px;font-weight:600;color:var(--soft)">${v}</small>`;
@@ -1431,16 +1431,17 @@ function extraReturn(n){
   const ds = n === 1 ? 'day' : 'days';
   const summary = !T.eligible ? `<div class="card"><div class="empty">No players are old enough yet: this needs players who first opened at least ${n} ${ds} ago (and within the last 60 days).</div></div>`
     : `<div class="card"><h3>The numbers behind it${chip('First opened in the last 60 days')}</h3>
-      <p class="hint">Only players who first opened at least ${n} ${ds} ago can count, so newer players are left out. <b>Rounds</b> and <b>days played</b> are counted ${since} (main-game rounds; a day counts if they opened or played). <b>Still playing</b> = opened or played in the last 7 days.${n === 30 ? ' Visit records start on 20 Oct 2026 and only players who first opened 30 to 59 days ago count, so this is still a small group and will grow.' : ''}</p>
-      <div class="periods">${box(fmt(T.eligible), 'Old enough to count')}${box(fmt(T.back) + soft(pct(T.back, T.eligible)), name)}${box(fmt(T.back_rounds), `Rounds ${since}`)}${box(per(T.back_rounds, T.back), 'Rounds per returner')}${box(per(T.back_days, T.back), 'Days played per returner')}${box(fmt(T.back_active_7d) + (T.back ? soft(pct(T.back_active_7d, T.back)) : ''), 'Still playing (last 7 days)')}</div></div>`;
+      <p class="hint">Only players who first opened at least ${n} ${ds} ago can count, so newer players are left out. <b>Rounds</b> and <b>days played</b> are counted ${since} (main-game rounds; a day counts if they opened or played). <b>Ads shown</b> = interstitial and rewarded ads they've seen in that time (from the ad log, as on the Ads tab). <b>Still playing</b> = opened or played in the last 7 days.${n === 30 ? ' Visit records start on 20 Oct 2026 and only players who first opened 30 to 59 days ago count, so this is still a small group and will grow.' : ''}</p>
+      <div class="periods">${box(fmt(T.eligible), 'Old enough to count')}${box(fmt(T.back) + soft(pct(T.back, T.eligible)), name)}${box(fmt(T.back_rounds), `Rounds ${since}`)}${box(per(T.back_rounds, T.back), 'Rounds per returner')}${T.back_ads !== undefined && R.some(r => r.back_ads !== undefined) ? box(fmt(T.back_ads), `Ads shown ${since}`) + box(per(T.back_ads, T.back), 'Ads per returner') : ''}${box(per(T.back_days, T.back), 'Days played per returner')}${box(fmt(T.back_active_7d) + (T.back ? soft(pct(T.back_active_7d, T.back)) : ''), 'Still playing (last 7 days)')}</div></div>`;
   // short headings so the table fits a phone: Players = old enough to count, Back = came back, Rounds = rounds since day n
   const cols = first => [first, { label: 'Players', n: 1, v: r => fmt(r.eligible) }, { label: 'Back', n: 1, v: r => `${fmt(r.back)}&nbsp;<span style="color:var(--soft)">${pct(r.back, r.eligible)}</span>` },
     { label: 'Rounds', n: 1, v: r => fmt(r.back_rounds) }, { label: 'Per player', n: 1, v: r => per(r.back_rounds, r.back) },
+    ...(R.some(r => r.back_ads !== undefined) ? [{ label: 'Ads', n: 1, v: r => fmt(r.back_ads || 0) }, { label: 'Ads per player', n: 1, v: r => per(r.back_ads || 0, r.back) }] : []),
     { label: 'Still playing', n: 1, v: r => r.back ? `${fmt(r.back_active_7d)} <span style="color:var(--soft)">${pct(r.back_active_7d, r.back)}</span>` : '–' }];
   const byApp = grouped(R, r => r.app, F).map(r => ({ ...r, app: r.key })).sort((a, b) => b.eligible - a.eligible);
   const byWeek = grouped(R, r => r.cohort_week, F).sort((a, b) => a.key < b.key ? 1 : -1);
   return `${summary}
-    ${T.eligible && state.app === 'all' ? `<div class="card"><h3>By app${chip(name)}</h3><p class="hint"><b>Players</b> = old enough to count · <b>Back</b> = ${name.toLowerCase()} · <b>Rounds</b> = rounds they've played ${since} · <b>Still playing</b> = of those back, played in the last 7 days.</p>${table(cols({ label: 'App', v: appCell }), byApp)}</div>` : ''}
+    ${T.eligible && state.app === 'all' ? `<div class="card"><h3>By app${chip(name)}</h3><p class="hint"><b>Players</b> = old enough to count · <b>Back</b> = ${name.toLowerCase()} · <b>Rounds</b> = rounds they've played ${since} · <b>Ads</b> = ads shown to them ${since} · <b>Still playing</b> = of those back, played in the last 7 days.</p>${table(cols({ label: 'App', v: appCell }), byApp)}</div>` : ''}
     ${T.eligible ? `<div class="card"><h3>By the week they first opened${chip(name)}</h3><p class="hint">Players grouped by the week (Monday to Sunday) of their first open; ${intro}. A week only appears once some of its players are old enough to count.</p>${table(cols({ label: 'First opened', v: r => 'w/c ' + dayLabel(r.key) }), byWeek)}</div>` : ''}
     ${cohortCard(n)}`;
 }
