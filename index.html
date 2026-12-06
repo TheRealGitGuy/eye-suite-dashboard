@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.50</title>
+<title>Eye Suite Stats v0.51</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.50</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.51</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -232,7 +232,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.50</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.51</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -466,7 +466,7 @@ const METRICS = {
     split: (p) => { const k = UNIQ_KEY[p] || 'today';
       const o = {}; state.data.uniques.forEach(u => o[u.app] = u[k]); return o; },
     allTime: () => sumOf(uniques(), 'all_time'),
-    help: 'Different phones that opened an app. A player using two apps counts once in each.', extra: extraActive },
+    help: 'Different phones that played at least one round in an app (from v0.51, 6 Dec; before that it counted phones that opened an app, so opens without a finished round no longer count). A player using two apps counts once in each, and once in every day they play.', extra: extraActive },
   opens: { label: 'App opens', field: 'opens', ...sumMetric('opens'), allTime: () => sumOf(totals(), 'opens'),
     help: 'Launches, plus returns after 30+ minutes away.', extra: extraOpens },
   rounds: { label: 'Rounds played', field: 'rounds', ...sumMetric('rounds'), allTime: () => sumOf(totals(), 'rounds'),
@@ -552,7 +552,7 @@ const METRICS = {
     period: (p) => { const a = sumDays('ad_log_shown', ...periods()[p]), u = METRICS.active_players.period(p); return u ? a / u : null; },
     split: (p) => { const a = byAppDays('ad_log_shown', ...periods()[p]), u = METRICS.active_players.split(p), o = {}; APPS.forEach(x => o[x.id] = u[x.id] ? a[x.id] / u[x.id] : null); return o; },
     allTime: () => { const a = sumOf(totals(), 'ad_log_shown'), u = sumOf(uniques(), 'all_time'); return u ? a / u : null; },
-    help: 'Ads shown (from the ad log) divided by the different phones that opened an app in the period. Only Castle, Gallery, Wing and Flag show ads, so with "All apps" the players of Wine, Throne and Mash pull it down a little.', extra: extraAdLog },
+    help: 'Ads shown (from the ad log) divided by the different phones that played a round in the period. Only Castle, Gallery, Wing and Flag show ads, so with "All apps" the players of Wine, Throne and Mash pull it down a little.', extra: extraAdLog },
   carry_on: { label: 'Carried on after an ad', field: null, allTimeOnly: true, noSpark: true, periodLabel: `Last ${FEATURE_DAYS} days`,
     period: () => sumOf(((state.features || {}).apps || []).filter(inApp), 'carry_earned'),
     split: () => { const o = {}; ((state.features || {}).apps || []).forEach(r => o[r.app] = Number(r.carry_earned) || 0); return o; },
@@ -1670,11 +1670,11 @@ const perPd = (f, k = 1) => (pred, a, b) => { const w = trendDaily(pred, a, b); 
 const TRENDS = [
   { k: 'players', group: 'reach', label: 'Players a day', unit: 'dec', min: 7,
     get: (pred, a, b) => { const w = trendDaily(pred, a, b); return { v: w.pd / w.days, base: w.pd }; },
-    help: 'Average number of different phones that opened an app each day.' },
+    help: 'Average number of different phones that played at least one round each day.' },
   // v0.37: the size of the player base, and the part of it that isn't new
   { k: 'base7', group: 'reach', label: 'Players in the last 7 days', unit: 'n', min: 7,
     get: (pred, a, b) => { const v = (state.data.active_7d || []).filter(r => pred(r) && r.day === b).reduce((t, r) => t + (Number(r.players) || 0), 0); return { v: state.data.active_7d ? v : null, base: v }; },
-    help: 'Different phones that opened an app in the 7 days up to each day: the size of the active player base. A phone that plays two apps counts once in each.' },
+    help: 'Different phones that played at least one round in the 7 days up to each day: the size of the active player base. A phone that plays two apps counts once in each.' },
   { k: 'returning', group: 'reach', label: 'Returning players a day', unit: 'dec', min: 7,
     get: (pred, a, b) => { const w = trendDaily(pred, a, b); return { v: (w.pd - w.s('new_players')) / w.days, base: w.pd - w.s('new_players') }; },
     help: 'Players a day who are not on their first day. This grows only if earlier players keep coming back, not just from new installs.' },
