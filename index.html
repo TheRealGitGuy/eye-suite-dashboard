@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.54</title>
+<title>Eye Suite Stats v0.55</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.54</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.55</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -232,7 +232,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.54</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.55</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -1010,7 +1010,8 @@ function hintsCard(){
   const apps = featApps().filter(a => a === 'flag' ? live(a) : isPass(a)).sort((x, y) => (y === 'flag') - (x === 'flag'));   // Flag (hints) first
   const dash = '<span class="sub" title="Not reported by this app">–</span>';
   const H = (a, f) => isPass(a) ? dash : f(a), P = (a, f) => !isPass(a) ? dash : live(a) ? f(a) : dash;
-  const head = `<div class="card"><h3>Daily hints, free passes and days in a row${chip(`Last ${FEATURE_DAYS} days`)}</h3><p class="hint"><b>Hints</b> (Flag from v1.27, 17 Nov) top up each day: 1 on the first day, one more for each day in a row the player comes back, up to 4; missing a day drops it back to 1. <b>Free passes</b> (Gallery from v5.42, 3 Dec; Castle and Wing being set up): once a day, after 10 rounds, a free pass round (a painting zooms out from a detail); a right answer tops passes up to the day's number (days in a row, up to 4), and a pass skips a question without losing a chance. <b>Used a hint / pass</b> = players with an open where they used at least one (the app marks the open; it doesn't send how many). <b>Pass round</b> = played the day's free pass round; <b>Won passes</b> = answered it right. <b>Day 1 … 7+</b> = players who opened on that many days in a row (Flag only: the pass apps don't report it yet). <b>Evening reminder</b> = turned on the hint reminder in Settings. <b>Welcome back</b> = came back after 7+ days away. A dash = not reported by that app, or no players with it yet.</p>`;
+  const passDays = a => [1, 2, 3, 4, 5, 6, 7].some(d => scr(a, 'freepass_day_' + d));   // v0.55: this app's builds report the day
+  const head = `<div class="card"><h3>Daily hints, free passes and days in a row${chip(`Last ${FEATURE_DAYS} days`)}</h3><p class="hint"><b>Hints</b> (Flag from v1.27, 17 Nov) top up each day: 1 on the first day, one more for each day in a row the player comes back, up to 4; missing a day drops it back to 1. <b>Free passes</b> (Gallery from v5.42, 3 Dec; Castle and Wing being set up): once a day, after 10 rounds, a free pass round (a painting zooms out from a detail); a right answer tops passes up to the day's number (days in a row, up to 4), and a pass skips a question without losing a chance. <b>Used a hint / pass</b> = players with an open where they used at least one (the app marks the open; it doesn't send how many). <b>Pass round</b> = played the day's free pass round; <b>Won passes</b> = answered it right. <b>Day 1 … 7+</b> = Flag: players who opened on that many days in a row. Pass apps: players who reached the free pass round on that many days in a row, and how many of them won it (the prize is the day number, up to 4 passes; reported from Gallery v5.46, Castle v1.43, Wing v2.39, so it fills in as players update). <b>Evening reminder</b> = turned on the hint reminder in Settings. <b>Welcome back</b> = came back after 7+ days away. A dash = not reported by that app, or no players with it yet.</p>`;
   if (!apps.length) return head + `<div class="empty">No hint or free pass figures${state.app === 'all' ? '' : ' from ' + appName(state.app)} yet.</div></div>`;
   return head + table([{ label: 'App', v: a => appCell({ app: a }) },
     { label: 'Kind', v: a => isPass(a) ? (live(a) ? 'Free passes' : '<span class="sub">Free passes · no players yet</span>') : 'Hints' },
@@ -1019,7 +1020,10 @@ function hintsCard(){
     { label: 'Opens with one used', n: 1, v: a => isPass(a) ? P(a, a => fmt(scrP(a, 'freepass_used', 'opens'))) : fmt(scrP(a, 'hint', 'opens')) },
     { label: 'Pass round', n: 1, v: a => P(a, a => ofActive(scrP(a, 'freepass_round'), a)) },
     { label: 'Won passes', n: 1, v: a => P(a, a => `${fmt(scrP(a, 'freepass_win'))} <span class="sub">${pct(scrP(a, 'freepass_win'), scrP(a, 'freepass_round'))}</span>`) },
-    ...[1, 2, 3, 4, 5, 6, 7].map(d => ({ label: d === 7 ? 'Day 7+' : 'Day ' + d, n: 1, v: a => H(a, a => fmt(scrP(a, 'day_' + d))) })),
+    // v0.55: pass apps report the day in a row at each free pass round (Gallery v5.46, Castle v1.43, Wing v2.39): players, and how many won
+    ...[1, 2, 3, 4, 5, 6, 7].map(d => ({ label: d === 7 ? 'Day 7+' : 'Day ' + d, n: 1, v: a => isPass(a)
+      ? (scr(a, 'freepass_day_' + d) ? `${fmt(scrP(a, 'freepass_day_' + d))} <span class="sub" title="won the free pass round">${fmt(scrP(a, 'freepass_wonday_' + d))} won</span>` : (passDays(a) ? '0' : dash))
+      : fmt(scrP(a, 'day_' + d)) })),
     { label: 'Evening reminder', n: 1, v: a => H(a, a => fmt(scrP(a, 'hint_reminder_on'))) }, { label: 'Welcome back', n: 1, v: a => H(a, a => fmt(scrP(a, 'welcome_back'))) }], apps) + '</div>';
 }
 function leaderboardsCard(){
@@ -1090,7 +1094,7 @@ const SUITE_PARTS = { galleryeye: 'gallery', castleeye: 'castle', wingeye: 'wing
 const SCREEN_NAMES = { game: 'Main game', home: 'Home', weekly: 'Weekly bonus round', leaderboard: 'Leaderboard', leaders: 'Leaderboard', friends: 'Friends boards',
   boards: 'Friends boards', levels: 'Levels panel', badges: 'Badge cabinet', share_card: 'Share card shown', review_card: 'Asked to rate', settings: 'Settings',
   info: 'More info', atlas: 'My Atlas', coll: 'My Collection', realm: 'My Realm', life: 'Life List', cellar: 'Cellar', drawer: 'Junk Drawer', map: 'Map',
-  timeline: 'Timeline', modes: 'Game modes', mymash: 'My Mash', over: 'Game over', hint: 'Used a hint', hint_reminder_on: 'Turned on the hint reminder', freepass_round: 'Played the free pass round', freepass_win: 'Won free passes', freepass_miss: 'Missed the free pass round', freepass_used: 'Used a free pass', freepass_promo: 'Saw "come back tomorrow" (free passes)',
+  timeline: 'Timeline', modes: 'Game modes', mymash: 'My Mash', over: 'Game over', hint: 'Used a hint', hint_reminder_on: 'Turned on the hint reminder', freepass_round: 'Played the free pass round', freepass_win: 'Won free passes', freepass_miss: 'Missed the free pass round', freepass_used: 'Used a free pass', freepass_promo: 'Saw "come back tomorrow" (free passes)', ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].flatMap(d => [['freepass_day_' + d, 'Free pass round, day ' + (d === 7 ? '7+' : d) + ' in a row'], ['freepass_wonday_' + d, 'Won the free pass round, day ' + (d === 7 ? '7+' : d)]])),   // v0.55
   welcome_back: 'Welcome back (7+ days away)', review_level: 'Asked to rate: level-up', review_best: 'Asked to rate: new best', review_milestone: 'Asked to rate: milestone',
   share_tap: 'Tapped Share', rate_levelup: 'Tapped "Rate" (level-up panel)', rate_settings: 'Tapped "Rate" (Settings)' };
 function screenLabel(app, n){
