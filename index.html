@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.55</title>
+<title>Eye Suite Stats v0.56</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.55</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.56</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -232,7 +232,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.55</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.56</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -534,6 +534,17 @@ const METRICS = {
     period: () => null, split: () => { const o = {}; APPS.forEach(a => { const r = monthCohorts().filter(x => x.app === a.id); o[a.id] = sumOf(r, 'new_players') ? 100 * sumOf(r, 'back_month_plus') / sumOf(r, 'new_players') : null; }); return o; },
     allTime: () => { const r = monthCohorts().filter(inApp); const n = sumOf(r, 'new_players'); return n ? 100 * sumOf(r, 'back_month_plus') / n : null; },
     help: 'Share of new players who opened the app again on day 30 or later after their first day. Only players who first opened at least 30 days ago are counted, so recent players don\'t pull it down. Covers players who first opened in the last 60 days; visit records start on 20 Oct 2026, so this fills in from players who first opened from then on. A dash means no app\'s players are old enough yet.', noByApp: true, periodLabel: 'First opened in the last 60 days', extra: () => extraReturn(30) },
+  // v0.56: back on exactly day 1, 7, 15 and 30 after the first day (only players old enough count)
+  ...Object.fromEntries([1, 7, 15, 30].map(n => {
+    const f = 'back_day_' + n, old = () => { const cut = addDays(state.data.today, -n); return ret60().filter(x => x.cohort_day <= cut && x[f] !== undefined); };
+    const pct = r => { const t = sumOf(r, 'new_players'); return t ? 100 * sumOf(r, f) / t : null; };
+    return ['back_exact_' + n, { label: n === 1 ? 'Back next day' : 'Back on day ' + n, field: 'new_players', unit: 'pct',
+      period: () => null, split: () => { const o = {}; APPS.forEach(a => o[a.id] = pct(old().filter(x => x.app === a.id))); return o; },
+      allTime: () => pct(old().filter(inApp)),
+      sub: () => { const r = old().filter(inApp); const t = sumOf(r, 'new_players'); return t ? `${fmt(sumOf(r, f))} of ${fmt(t)} players` : ''; },
+      help: `Share of new players who opened the app again on exactly day ${n} after their first day (day 1 = the next day). Only players who first opened at least ${n} day${n === 1 ? '' : 's'} ago count. Covers players who first opened in the last 60 days${n >= 30 ? '; visit records start on 20 Oct 2026, so this group is still small' : ''}. Compare with Came back / Back day 7+ / Back day 30+, which count a return on that day or any later day.`,
+      noByApp: false, periodLabel: 'First opened in the last 60 days', extra: () => cohortCard(n >= 30 ? 30 : undefined) }];
+  })),
   played_1_plus: { label: 'Played 1+ round (ever)', field: 'played_1_plus', allTimeOnly: true,
     period: () => null,
     split: () => { const o = {}; state.data.totals.forEach(t => o[t.app] = t.played_1_plus); return o; },
@@ -582,9 +593,9 @@ const ROWS = [
   { title: 'All time', p: 'all', keys: ['new_players', 'rounds', 'play_time', 'leaderboard', 'boards'],
     labels: { new_players: 'Players seen' } },
   // v0.28: engagement and ads rows; the ad log's own figures moved to the Ads tab
-  { title: 'Engagement', p: 'all', keys: ['played_1_plus', 'played_3_plus', 'played_10_plus', 'return_rate', 'return_week', 'return_month'],   // v0.35: + Back day 30+
+  { title: 'Engagement', p: 'all', keys: ['played_1_plus', 'played_3_plus', 'played_10_plus', 'return_rate', 'return_week', 'return_month', 'back_exact_1', 'back_exact_7', 'back_exact_15', 'back_exact_30'],   // v0.35: + Back day 30+   // v0.56: + back on exactly day 1/7/15/30
     labels: { return_rate: 'Came back after day 1' },
-    note: 'Played 10+ rounds is the same mark as the apps\' engaged_10_rounds event, which the Google Ads campaigns bid on. Came back, Back day 7+ and Back day 30+ cover players who first opened in the last 60 days.' },
+    note: 'Played 10+ rounds is the same mark as the apps\' engaged_10_rounds event, which the Google Ads campaigns bid on. Came back, Back day 7+ and Back day 30+ count a return on that day or any later day; Back next day and Back on day 7 / 15 / 30 count a return on exactly that day. All cover players who first opened in the last 60 days and are old enough to count.' },
   { title: 'Ads', p: 'all', keys: ['ad_shown@today', 'ad_shown@week', 'ad_inter@week', 'ad_reward@week', 'ad_shown', 'ads_per_player@week', 'carry_on'],   // v0.46: + interstitials and rewarded this week   // v0.30: all-time ads in the Ads row
     cmps: { 'ad_shown@today': ['yesterday', 'yesterday'], 'ad_shown@week': ['lastWeek', 'same days last week'], 'ad_inter@week': ['lastWeek', 'same days last week'], 'ad_reward@week': ['lastWeek', 'same days last week'] },
     labels: { 'ad_shown@today': 'Ads shown today', 'ad_shown@week': 'Ads shown this week', 'ad_inter@week': 'Interstitials shown this week', 'ad_reward@week': 'Rewarded shown this week', ad_shown: 'Ads shown, all time', 'ads_per_player@week': 'Ads per player, this week', carry_on: `Carried on after an ad (${FEATURE_DAYS} days)` },
@@ -904,6 +915,7 @@ function tileHtml(spec, row){
   return `<button class="tile" type="button" data-k="${k}">
     <span class="lab">${esc(lab)}</span>
     <span class="num">${show(m, v)}</span>
+    ${m.sub ? `<span class="cmp">${m.sub()}</span>` : ''}
     ${(() => { const x = m.mix && p !== 'all' ? m.mix(p) : null; return x ? `<span class="cmp"><b>${fmt(x.nw)}</b> new · <b>${fmt(x.ret)}</b> returning</span>` : ''; })()}
     ${cm ? `<span class="cmp">${show(m, c)} ${cm[1]}${(() => { const x = m.mix ? m.mix(cm[0]) : null; return x ? ` (${fmt(x.ret)} returning)` : ''; })()}</span>` : ''}
     <span class="apps">${apps}</span>${spark}</button>`;
