@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.56</title>
+<title>Eye Suite Stats v0.57</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -53,6 +53,22 @@ h2{font:italic 700 19px var(--serif);margin:0 0 10px}
 .tile:hover{background:var(--hover)}
 .tile .lab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);font-weight:600}
 .tile .num{font:700 32px/1.1 var(--sans);font-variant-numeric:tabular-nums}
+/* v0.57: folding sections on a phone */
+section.acc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px!important}
+section.acc > h2{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;user-select:none}
+section.acc > h2::after{content:'\25B8';font-size:.8em;opacity:.6;transition:transform .2s}
+section.acc.open > h2::after{transform:rotate(90deg)}
+section.acc > .acc-sum{margin:6px 0 0;font-size:13px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+section.acc.open > .acc-sum{display:none}
+section.acc:not(.open) > :not(h2):not(.acc-sum){display:none}
+section.acc.open > h2{margin-bottom:10px}
+/* v0.57: two figures side by side on a phone, so a section is half as long */
+@media (max-width:720px){
+  .row{grid-template-columns:1fr 1fr;gap:8px}
+  .tile{padding:10px 10px 8px}
+  .tile .num{font-size:24px}
+  .tile .lab{font-size:11px;line-height:1.25}
+}
 .tile .cmp{font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
 .tile .apps{display:flex;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--soft);font-variant-numeric:tabular-nums}
 .tile .apps span{display:inline-flex;gap:3px;align-items:center}
@@ -155,7 +171,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.56</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.57</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -232,7 +248,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.56</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.57</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -289,7 +305,7 @@ const store = {
   get(k, d){ try { const v = localStorage.getItem('eyestats_' + k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
   set(k, v){ try { localStorage.setItem('eyestats_' + k, JSON.stringify(v)); } catch(e){} },
 };
-let state = { app: store.get('app', 'all'), includeTests: store.get('incTests', false), section: normSection(store.get('section', 'overview')), view: null, data: null, day: null, dayCache: {}, srcPer: store.get('srcPer', 'all'), cohortGroup: store.get('cohortGroup', 'day') };
+let state = { app: store.get('app', 'all'), includeTests: store.get('incTests', false), section: normSection(store.get('section', 'overview')), view: null, data: null, day: null, dayCache: {}, srcPer: store.get('srcPer', 'all'), acc: {}, cohortGroup: store.get('cohortGroup', 'day') };
 
 const fmt = n => (n === null || n === undefined || Number.isNaN(n)) ? '–' : Math.round(n).toLocaleString('en-GB');
 const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
@@ -880,7 +896,38 @@ function render(){
   }
   main.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => openDetail(t.dataset.k)));
   main.querySelectorAll('section').forEach(s => s.style.marginBottom = '22px');
+  accordion(main);   // v0.57
 }
+// v0.57: on a phone each tab's sections fold up. The first is open to start; opening another closes the one
+// that was open (tap an open heading to close it). Closed sections show a one-line summary. Remembered per tab.
+const NARROW = window.matchMedia ? window.matchMedia('(max-width: 720px)') : { matches: false };
+function accordion(main){
+  if (!NARROW.matches || state.section === 'day' || state.section === 'ask') return;
+  const secs = [...main.children].filter(x => x.tagName === 'SECTION' && x.firstElementChild && x.firstElementChild.tagName === 'H2');
+  if (secs.length < 2) return;
+  const key = 'acc_' + state.section;
+  let open = state.acc[key]; if (open === undefined) open = store.get(key, 0);
+  if (open >= secs.length) open = 0;
+  secs.forEach((sec, i) => {
+    sec.classList.add('acc'); sec.classList.toggle('open', i === open);
+    const h = sec.firstElementChild;
+    h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0'); h.setAttribute('aria-expanded', String(i === open));
+    const tiles = [...sec.querySelectorAll('.tile')].slice(0, 3).map(t => `${t.querySelector('.lab').textContent} <b>${t.querySelector('.num').textContent}</b>`);
+    const cards = [...sec.querySelectorAll('.card h3')].slice(0, 3).map(c => (c.firstChild && c.firstChild.textContent || c.textContent).trim());
+    const sum = document.createElement('p'); sum.className = 'acc-sum';
+    sum.innerHTML = tiles.length ? tiles.join(' · ') : esc(cards.join(' · '));
+    h.after(sum);
+    const go = () => {
+      const now = sec.classList.contains('open') ? -1 : i;
+      state.acc[key] = now; store.set(key, now);
+      secs.forEach((x, j) => { x.classList.toggle('open', j === now); x.firstElementChild.setAttribute('aria-expanded', String(j === now)); });
+      if (now === i) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    h.addEventListener('click', go);
+    h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+}
+if (NARROW.addEventListener) NARROW.addEventListener('change', () => render());
 document.getElementById('main').addEventListener('click', e => {   // v0.9: a day's bar opens that day
   const bar = e.target.closest && e.target.closest('rect[data-day]');
   if (bar) goToDay(bar.dataset.day);
