@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.57</title>
+<title>Eye Suite Stats v0.58</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -171,7 +171,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.57</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.58</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -248,7 +248,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.57</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.58</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -348,7 +348,7 @@ async function load(){
     setNotes('');
     // tabs that only need the main figures can show at once; the others wait for their sets
     if (['overview', 'trends', 'ask'].includes(state.section) || state.view) { render(); document.getElementById('updated').textContent = 'Loading the rest…'; }
-    const [games, streakEnds, offerGate, features, weekly, versions, firstLast, levels] = await Promise.all([
+    const [games, streakEnds, offerGate, features, weekly, versions, firstLast, levels, storeRatings] = await Promise.all([
       loadGames(), loadStreakEnds(),
       loadRpc('get_dashboard_offer_gate', { p_days: GAME_DAYS, p_include_tests: state.includeTests }),
       loadFeatures(),
@@ -356,8 +356,9 @@ async function load(){
       loadVersions(),
       loadRpc('get_dashboard_first_last', { p_include_tests: state.includeTests }),   // v0.13
       loadLevels(),   // v0.17
+      loadRpc('get_dashboard_store_ratings', {}),   // v0.58
     ]);
-    Object.assign(state, { games, streakEnds, offerGate, features, weeklyChallenge: weekly, versions, firstLast, levels });
+    Object.assign(state, { games, streakEnds, offerGate, features, weeklyChallenge: weekly, versions, firstLast, levels, storeRatings });
   } catch (e) {
     setNotes(`<div class="note err">Couldn't load the figures: ${esc(e.message)}. Check the connection and press Refresh.</div>`);
     if (!state.data) { document.getElementById('main').innerHTML = ''; document.getElementById('updated').textContent = 'Not loaded'; return; }
@@ -869,6 +870,50 @@ function wireLevels(){
     st.from = q === 'all' ? '' : addDays(t, -(Number(q) - 1)); st.to = ''; reload();
   }));
 }
+// v0.58: Store ratings -- what Google Play shows a signed-out visitor in the UK and the US, read every
+// morning by the database (dashboard/play-store-ratings-2026-12-12.sql), and whether each rating claim
+// in our marketing is still true.
+const RATING_COUNTRIES = [['GB', 'UK'], ['US', 'US']];
+const shortDate = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+function storeRatingsSection(){
+  const R = state.storeRatings;
+  const head = `<section><h2>Store ratings</h2><p class="sub" style="margin:-4px 0 10px">The star rating Google Play shows in each country, read from Play's public page every morning at 06:00 (no sign-in, no VPN). Play shows a rating in a country only once it has enough ratings there.</p>`;
+  if (R === undefined) return head + `<div class="card"><div class="empty">Loading…</div></div></section>`;
+  if (!R) return head + `<div class="card"><div class="empty">Not set up yet: run <code>dashboard/play-store-ratings-2026-12-12.sql</code> in Supabase.</div></div></section>`;
+  const latest = R.latest || [], claims = R.claims || [], alerts = R.alerts || [];
+  const get = (app, cc) => latest.find(r => r.app === app && r.country === cc);
+  const apps = APPS.filter(a => state.app === 'all' || a.id === state.app);
+  const when = latest.map(r => r.checked_at).filter(Boolean).sort().pop();
+  const cell = r => {
+    if (!r || !r.checked_at) return r && r.latest_failed ? `<span style="color:var(--bad)">Couldn't read</span>` : '–';
+    if (r.listed === false) return `<span style="color:var(--soft)">Not on Play</span>`;
+    let main = r.shown ? `<b>★ ${Number(r.shown_rating).toFixed(1)}</b> <span style="color:var(--soft)">(${fmt(r.rating_count)})</span>` : `<span style="color:var(--soft)">No rating</span>`;
+    let sub = [];
+    if (r.prev_checked_at && (r.shown !== r.prev_shown || (r.shown && Number(r.shown_rating) !== Number(r.prev_shown_rating))))
+      sub.push(`<span style="color:var(--accent)">was ${r.prev_shown ? '★ ' + Number(r.prev_shown_rating).toFixed(1) : 'no rating'}</span>`);
+    else if (r.shown && r.week_count != null && r.rating_count > r.week_count) sub.push(`+${fmt(r.rating_count - r.week_count)} this week`);
+    if (r.same_since) sub.push(`since ${shortDate(r.same_since)}`);
+    if (r.latest_failed) sub.push(`<span style="color:var(--bad)">today's read failed</span>`);
+    return main + (sub.length ? `<div style="font-size:11px;color:var(--soft)">${sub.join(' · ')}</div>` : '');
+  };
+  const rows = apps.map(a => `<tr><td class="rowh"><span style="color:${appColour(a.id)}">●</span> ${esc(a.name)}</td>${RATING_COUNTRIES.map(([cc]) => `<td style="text-align:left">${cell(get(a.id, cc))}</td>`).join('')}</tr>`).join('');
+  const table = `<div class="tbl"><table class="mx" style="width:100%"><tr><th class="rowh">App</th>${RATING_COUNTRIES.map(([, l]) => `<th style="text-align:left">${l}</th>`).join('')}</tr>${rows}</table></div>`;
+  const cl = claims.filter(c => state.app === 'all' || c.app === state.app).map(c => {
+    const r = get(c.app, c.country);
+    const ok = r && r.shown && !r.latest_failed && Number(r.shown_rating) === Number(c.claim);
+    const status = !r || !r.checked_at ? '–' : ok ? `<span style="color:var(--good)">✓ still true</span>`
+      : r.latest_failed ? `<span style="color:var(--bad)">couldn't check today</span>`
+      : !r.shown ? `<span style="color:var(--bad)">✗ no longer shown — change the marketing</span>`
+      : `<span style="color:var(--bad)">✗ now ${Number(r.shown_rating).toFixed(1)} — change the marketing</span>`;
+    const label = (RATING_COUNTRIES.find(x => x[0] === c.country) || [, c.country])[1];
+    return `<li style="margin:4px 0"><b>${esc(appName(c.app))}: ★ ${Number(c.claim).toFixed(1)} on Google Play (${esc(label)})</b> · ${status}<div style="font-size:11px;color:var(--soft)">Used in: ${esc(c.used_in)}</div></li>`;
+  }).join('');
+  const al = alerts.length ? `<div class="note err" style="margin:0 0 10px">${alerts.map(a => esc(a.message)).join('<br>')}</div>` : '';
+  return head + `<div class="card"><h3>Current ratings ${chip(when ? 'Checked ' + new Date(when).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Not checked yet')}</h3>${al}${table}`
+    + (cl ? `<h3 style="margin-top:14px">Rating claims in our marketing</h3><ul style="margin:0;padding-left:18px;font-size:13px">${cl}</ul>` : '')
+    + `</div></section>`;
+}
+
 function render(){
   const d = state.data; if (!d) return;
   const when = new Date(d.generated_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -892,7 +937,7 @@ function render(){
   else if (state.section === 'data') { main.innerHTML = intro + dataSection(); }
   else {
     main.innerHTML = intro + ROWS.map((row, ri) => `
-      <section><h2>${row.title}</h2>${row.note ? `<p class="sub" style="margin:-4px 0 10px">${esc(row.note)}</p>` : ''}<div class="row">${row.keys.map(k => tileHtml(k, row, ri)).join('')}</div></section>`).join('');
+      <section><h2>${row.title}</h2>${row.note ? `<p class="sub" style="margin:-4px 0 10px">${esc(row.note)}</p>` : ''}<div class="row">${row.keys.map(k => tileHtml(k, row, ri)).join('')}</div></section>`).join('') + storeRatingsSection();
   }
   main.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => openDetail(t.dataset.k)));
   main.querySelectorAll('section').forEach(s => s.style.marginBottom = '22px');
