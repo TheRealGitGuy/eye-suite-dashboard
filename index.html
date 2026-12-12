@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.58</title>
+<title>Eye Suite Stats v0.59</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -153,6 +153,12 @@ td:first-child{white-space:nowrap}
 .empty{color:var(--soft);font-size:13px;padding:6px 0}
 footer{color:var(--soft);font-size:12px}
 footer a{color:var(--soft)}
+/* v0.59: Store ratings table -- three equal-ish columns that wrap instead of scrolling */
+table.sr{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;table-layout:fixed}
+table.sr th,table.sr td{text-align:left;padding:6px 6px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+table.sr th{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);font-weight:600}
+table.sr th:first-child,table.sr td:first-child{width:30%}
+@media (max-width:720px){ table.sr{font-size:12.5px} table.sr th,table.sr td{padding:6px 4px} }
 /* v0.28: period label on each card, one line under each tab */
 .perchip{float:right;font:600 11px var(--sans);color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:0 8px;margin-left:8px;white-space:nowrap}
 .tabintro{margin:-8px 0 16px}
@@ -171,7 +177,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.58</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.59</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -248,7 +254,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.58</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.59</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -896,8 +902,8 @@ function storeRatingsSection(){
     if (r.latest_failed) sub.push(`<span style="color:var(--bad)">today's read failed</span>`);
     return main + (sub.length ? `<div style="font-size:11px;color:var(--soft)">${sub.join(' · ')}</div>` : '');
   };
-  const rows = apps.map(a => `<tr><td class="rowh"><span style="color:${appColour(a.id)}">●</span> ${esc(a.name)}</td>${RATING_COUNTRIES.map(([cc]) => `<td style="text-align:left">${cell(get(a.id, cc))}</td>`).join('')}</tr>`).join('');
-  const table = `<div class="tbl"><table class="mx" style="width:100%"><tr><th class="rowh">App</th>${RATING_COUNTRIES.map(([, l]) => `<th style="text-align:left">${l}</th>`).join('')}</tr>${rows}</table></div>`;
+  const rows = apps.map(a => `<tr><td><span style="color:${appColour(a.id)}">●</span> ${esc(a.name)}</td>${RATING_COUNTRIES.map(([cc]) => `<td>${cell(get(a.id, cc))}</td>`).join('')}</tr>`).join('');
+  const table = `<div class="tbl" style="clear:both"><table class="sr"><tr><th>App</th>${RATING_COUNTRIES.map(([, l]) => `<th>${l}</th>`).join('')}</tr>${rows}</table></div>`;   // v0.59: clear the chip, own table style so it fits a phone
   const cl = claims.filter(c => state.app === 'all' || c.app === state.app).map(c => {
     const r = get(c.app, c.country);
     const ok = r && r.shown && !r.latest_failed && Number(r.shown_rating) === Number(c.claim);
