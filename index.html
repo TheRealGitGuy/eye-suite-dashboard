@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.60</title>
+<title>Eye Suite Stats v0.61</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -147,7 +147,12 @@ table.mx tr.tot td{font-weight:700;border-top:2px solid var(--line)}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{text-align:left;padding:6px 10px 6px 0;border-top:1px solid var(--line);vertical-align:top}
 th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);font-weight:600}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;padding-right:0;padding-left:10px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;padding-right:14px;padding-left:10px}   /* v0.61: gap before the next column */
+td.n:last-child,th.n:last-child{padding-right:0}
+/* v0.61: long tables scroll in their own box with the header row kept in view */
+.tbl.tall{max-height:75vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.tbl.tall th{position:sticky;top:0;background:var(--panel);z-index:2;box-shadow:0 1px 0 var(--line)}
+.tbl.tall td{white-space:nowrap}
 td.n{white-space:nowrap}
 td:first-child{white-space:nowrap}
 .empty{color:var(--soft);font-size:13px;padding:6px 0}
@@ -177,7 +182,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.60</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.61</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -254,7 +259,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.60</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.61</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -1362,7 +1367,7 @@ function daySection(){
         { label: 'Minutes', n: 1, v: r => r.seconds ? num(r.seconds / 60) : '–' }, { label: 'Games', n: 1, v: r => fmt(r.games) },
         { label: 'From 0', n: 1, v: r => fmt(r.games_from_0) }, { label: 'Best', n: 1, v: r => fmt(r.best_streak) },
         { label: 'Level', n: 1, v: r => fmt(r.level) }, { label: 'Ad offers', n: 1, v: r => r.offers ? `${fmt(r.offers)}${r.offers_tapped ? ' · ' + fmt(r.offers_tapped) + ' tapped' : ''}` : '–' },
-        ...(players.some(r => r.ads_inter !== undefined) ? [{ label: 'Interstitial', n: 1, v: r => r.ads_inter ? fmt(r.ads_inter) : '–' }, { label: 'Rewarded', n: 1, v: r => r.ads_reward ? fmt(r.ads_reward) : '–' }] : [])], players, 'No players.')}</div>
+        ...(players.some(r => r.ads_inter !== undefined) ? [{ label: 'Interstitial', n: 1, v: r => r.ads_inter ? fmt(r.ads_inter) : '–' }, { label: 'Rewarded', n: 1, v: r => r.ads_reward ? fmt(r.ads_reward) : '–' }] : [])], players, 'No players.', { tall: players.length > 12 })}</div>
   </div></section>`;
 }
 // short install-source labels for the players table (the full ones are in sourceLabel)
@@ -1466,9 +1471,10 @@ function barChart(series, apps, opts = {}){
 }
 function niceStep(max){ const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw || 1))); const n = raw / p; return Math.max(1, (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p); }
 const legend = apps => apps.length > 1 ? `<div class="legend">${apps.map(a => `<span><i style="background:${appColour(a)}"></i>${appName(a)}</span>`).join('')}</div>` : '';
-function table(cols, rows, empty){
+function table(cols, rows, empty, opts){
   if (!rows.length) return `<div class="empty">${empty || 'Nothing yet.'}</div>`;
-  return `<div class="tbl"><table><tr>${cols.map(c => `<th class="${c.n ? 'n' : ''}">${c.label}</th>`).join('')}</tr>${rows.map(r =>
+  // v0.61: { tall: true } = its own scroll box with the header row kept in view
+  return `<div class="tbl${opts && opts.tall ? ' tall' : ''}"><table><tr>${cols.map(c => `<th class="${c.n ? 'n' : ''}">${c.label}</th>`).join('')}</tr>${rows.map(r =>
     `<tr>${cols.map(c => `<td class="${c.n ? 'n' : ''}">${c.v(r)}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
 const appCell = r => `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${appColour(r.app)};margin-right:6px"></span>${appName(r.app)}`;
