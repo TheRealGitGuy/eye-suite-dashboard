@@ -1354,13 +1354,15 @@ function daySection(){
         { label: 'Ad offers', n: 1, v: r => fmt(r.offers) }, { label: 'Tapped', n: 1, v: r => fmt(r.offers_tapped) }], apps)}</div>
     <div class="card"><h3>When players started</h3><p class="hint">Each player's first open of the day, by hour (UK time).</p>${barChart(hours, shown, { xLabel: r => r.day + ':00', every: 3 })}${legend(shown)}</div>
     <div class="card"><h3>All opens by hour</h3>${barChart(opensH, shown, { xLabel: r => r.day + ':00', every: 3 })}${legend(shown)}</div>
-    <div class="card"><h3>Players</h3><p class="hint">One row per player and app, in the order they started. No names or device IDs. Minutes = time on screen. Best = longest streak that day.</p>
+    <div class="card"><h3>Players</h3><p class="hint">One row per player and app, in the order they started. No names or device IDs. Minutes = time on screen. Best = longest streak that day. <b>First played</b> = the day they first opened this app; <b>Days</b> = how many days they have played it up to this day; <b>All rounds</b> = rounds up to this day; <b>Interstitial</b> / <b>Rewarded</b> = ads shown to them this day.</p>
       ${table([{ label: 'Started', v: r => esc(r.started) }, { label: 'App', v: appCell }, { label: '', v: r => r.is_new ? '<b>New</b>' : 'Returning' },
+        ...(players.some(r => r.first_day !== undefined) ? [{ label: 'First played', v: r => r.first_day ? dayLabel(r.first_day) : '–' }, { label: 'Days', n: 1, v: r => fmt(r.days_played) }] : []),   // v0.58
         { label: 'Came from', v: r => esc(shortSource(r.source)) }, { label: 'Version', v: r => esc(r.version || '') }, { label: 'Opens', n: 1, v: r => fmt(r.opens) },
-        { label: 'Rounds', n: 1, v: r => fmt(r.rounds) }, { label: 'Right', n: 1, v: r => pct(r.correct, r.rounds) },
+        { label: 'Rounds', n: 1, v: r => fmt(r.rounds) }, ...(players.some(r => r.rounds_total !== undefined) ? [{ label: 'All rounds', n: 1, v: r => fmt(r.rounds_total) }] : []), { label: 'Right', n: 1, v: r => pct(r.correct, r.rounds) },
         { label: 'Minutes', n: 1, v: r => r.seconds ? num(r.seconds / 60) : '–' }, { label: 'Games', n: 1, v: r => fmt(r.games) },
         { label: 'From 0', n: 1, v: r => fmt(r.games_from_0) }, { label: 'Best', n: 1, v: r => fmt(r.best_streak) },
-        { label: 'Level', n: 1, v: r => fmt(r.level) }, { label: 'Ad offers', n: 1, v: r => r.offers ? `${fmt(r.offers)}${r.offers_tapped ? ' · ' + fmt(r.offers_tapped) + ' tapped' : ''}` : '–' }], players, 'No players.')}</div>
+        { label: 'Level', n: 1, v: r => fmt(r.level) }, { label: 'Ad offers', n: 1, v: r => r.offers ? `${fmt(r.offers)}${r.offers_tapped ? ' · ' + fmt(r.offers_tapped) + ' tapped' : ''}` : '–' },
+        ...(players.some(r => r.ads_inter !== undefined) ? [{ label: 'Interstitial', n: 1, v: r => r.ads_inter ? fmt(r.ads_inter) : '–' }, { label: 'Rewarded', n: 1, v: r => r.ads_reward ? fmt(r.ads_reward) : '–' }] : [])], players, 'No players.')}</div>
   </div></section>`;
 }
 // short install-source labels for the players table (the full ones are in sourceLabel)
