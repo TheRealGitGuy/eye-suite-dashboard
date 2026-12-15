@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.61</title>
+<title>Eye Suite Stats v0.62</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -182,7 +182,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.61</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.62</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -259,7 +259,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.61</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.62</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -496,8 +496,11 @@ const METRICS = {
       const all = sumOf(uniques(), k), nw = sumOf(uniques(), k + '_new'); return { nw, ret: all - nw }; },
     split: (p) => { const k = UNIQ_KEY[p] || 'today';
       const o = {}; state.data.uniques.forEach(u => o[u.app] = u[k]); return o; },
+    // v0.62: phones that opened the app in the period but have no round recorded (yet)
+    noRound: (p) => { const k = UNIQ_KEY[p]; if (!k || !uniques().some(u => u[k + '_opened'] !== undefined)) return null;
+      return Math.max(0, sumOf(uniques(), k + '_opened') - sumOf(uniques(), k)); },
     allTime: () => sumOf(uniques(), 'all_time'),
-    help: 'Different phones that played at least one round in an app (from v0.51, 6 Dec; before that it counted phones that opened an app, so opens without a finished round no longer count). A player using two apps counts once in each, and once in every day they play. New = first opened the app in the same period; returning = had the app before and played again (v0.53).', extra: extraActive },
+    help: 'Different phones that played at least one round in an app (from v0.51, 6 Dec; before that it counted phones that opened an app, so opens without a finished round no longer count). A player using two apps counts once in each, and once in every day they play. New = first opened the app in the same period; returning = had the app before and played again (v0.53). The "opened, no round recorded" line counts the other phones that opened the app in the period: some only looked, but many did play and the app has not sent its round count yet (it sends it when the app goes to the background or a game ends, and about a third of visits never send it). The Day tab lists them one by one (v0.62).', extra: extraActive },
   opens: { label: 'App opens', field: 'opens', ...sumMetric('opens'), allTime: () => sumOf(totals(), 'opens'),
     help: 'Launches, plus returns after 30+ minutes away.', extra: extraOpens },
   rounds: { label: 'Rounds played', field: 'rounds', ...sumMetric('rounds'), allTime: () => sumOf(totals(), 'rounds'),
@@ -1020,6 +1023,7 @@ function tileHtml(spec, row){
     <span class="num">${show(m, v)}</span>
     ${m.sub ? `<span class="cmp">${m.sub()}</span>` : ''}
     ${(() => { const x = m.mix && p !== 'all' ? m.mix(p) : null; return x ? `<span class="cmp"><b>${fmt(x.nw)}</b> new · <b>${fmt(x.ret)}</b> returning</span>` : ''; })()}
+    ${(() => { const x = m.noRound && p !== 'all' ? m.noRound(p) : null; return x ? `<span class="cmp">+ <b>${fmt(x)}</b> opened, no round recorded</span>` : ''; })()}
     ${cm ? `<span class="cmp">${show(m, c)} ${cm[1]}${(() => { const x = m.mix ? m.mix(cm[0]) : null; return x ? ` (${fmt(x.ret)} returning)` : ''; })()}</span>` : ''}
     <span class="apps">${apps}</span>${spark}</button>`;
 }
