@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.62</title>
+<title>Eye Suite Stats v0.63</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -182,7 +182,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.62</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.63</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -259,7 +259,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.62</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.63</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -1363,8 +1363,8 @@ function daySection(){
         { label: 'Ad offers', n: 1, v: r => fmt(r.offers) }, { label: 'Tapped', n: 1, v: r => fmt(r.offers_tapped) }], apps)}</div>
     <div class="card"><h3>When players started</h3><p class="hint">Each player's first open of the day, by hour (UK time).</p>${barChart(hours, shown, { xLabel: r => r.day + ':00', every: 3 })}${legend(shown)}</div>
     <div class="card"><h3>All opens by hour</h3>${barChart(opensH, shown, { xLabel: r => r.day + ':00', every: 3 })}${legend(shown)}</div>
-    <div class="card"><h3>Players</h3><p class="hint">One row per player and app, in the order they started. No names or device IDs. Minutes = time on screen. Best = longest streak that day. <b>First played</b> = the day they first opened this app; <b>Days</b> = how many days they have played it up to this day; <b>All rounds</b> = rounds up to this day; <b>Interstitial</b> / <b>Rewarded</b> = ads shown to them this day.</p>
-      ${table([{ label: 'Started', v: r => esc(r.started) }, { label: 'App', v: appCell }, { label: '', v: r => r.is_new ? '<b>New</b>' : 'Returning' },
+    <div class="card"><h3>Players</h3><p class="hint">One row per player and app, in the order they started. No names or device IDs. Minutes = time on screen. Best = longest streak that day. <b>First played</b> = the day they first opened this app; <b>Days</b> = how many days they have played it up to this day; <b>All rounds</b> = rounds up to this day; <b>Interstitial</b> / <b>Rewarded</b> = ads shown to them this day. <b>From day before</b> = opened the app before midnight and kept playing past it, so they have rounds this day but no open (v0.63).</p>
+      ${table([{ label: 'Started', v: r => r.carried_over ? `${esc(r.started)} <span class="sub">from day before</span>` : esc(r.started) }, { label: 'App', v: appCell }, { label: '', v: r => r.is_new ? '<b>New</b>' : 'Returning' },
         ...(players.some(r => r.first_day !== undefined) ? [{ label: 'First played', v: r => r.first_day ? dayLabel(r.first_day) : '–' }, { label: 'Days', n: 1, v: r => fmt(r.days_played) }] : []),   // v0.58
         { label: 'Came from', v: r => esc(shortSource(r.source)) }, { label: 'Version', v: r => esc(r.version || '') }, { label: 'Opens', n: 1, v: r => fmt(r.opens) },
         { label: 'Rounds', n: 1, v: r => fmt(r.rounds) }, ...(players.some(r => r.rounds_total !== undefined) ? [{ label: 'All rounds', n: 1, v: r => fmt(r.rounds_total) }] : []), { label: 'Right', n: 1, v: r => pct(r.correct, r.rounds) },
