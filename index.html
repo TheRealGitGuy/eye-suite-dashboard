@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.64</title>
+<title>Eye Suite Stats v0.65</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -182,7 +182,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.64</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.65</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -259,7 +259,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.64</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.65</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -574,7 +574,10 @@ const METRICS = {
       allTime: () => pct(old().filter(inApp)),
       sub: () => { const r = old().filter(inApp); const t = sumOf(r, 'new_players'); return t ? `${fmt(sumOf(r, f))} of ${fmt(t)} players` : ''; },
       help: `Share of new players who opened the app again on exactly day ${n} after their first day (day 1 = the next day). Only players who first opened at least ${n} day${n === 1 ? '' : 's'} ago count. Covers players who first opened in the last 60 days${n >= 30 ? '; visit records start on 20 Oct 2026, so this group is still small' : ''}. Compare with Came back / Back day 7+ / Back day 30+, which count a return on that day or any later day.`,
-      noByApp: false, periodLabel: 'First opened in the last 60 days', extra: () => cohortCard(n >= 30 ? 30 : undefined) }];
+      // v0.65: the by-app table says what the figure is and how many players it rests on
+      colLabel: n === 1 ? 'Back next day' : 'Back on day ' + n,
+      cellSub: (app) => { const r = old().filter(x => x.app === app); const t = sumOf(r, 'new_players'); return t ? `${fmt(sumOf(r, f))} of ${fmt(t)}` : ''; },
+      noByApp: false, periodLabel: `First opened ${n}–59 days ago`, extra: () => cohortCard(n >= 30 ? 30 : undefined) }];
   })),
   played_1_plus: { label: 'Played 1+ round (ever)', field: 'played_1_plus', allTimeOnly: true,
     period: () => null,
@@ -1439,17 +1442,17 @@ function renderDetail(k){
     <p class="sub" style="margin:0">${esc(m.help)}</p>
     <div class="periods">${periodsHtml}</div>
     ${chart}
-    ${m.noByApp ? '' : `<div class="card"><h3>By app</h3><div class="tbl">${byAppTable(m)}</div></div>`}
+    ${m.noByApp ? '' : `<div class="card"><h3>By app${m.colLabel ? chip(m.periodLabel) : ''}</h3>${m.colLabel ? `<p class="hint"><b>Players</b> = players of that app who first opened ${esc(m.periodLabel.replace('First opened ', ''))} (old enough to count); the first number is how many of them came back that day.</p>` : ''}<div class="tbl">${byAppTable(m)}</div></div>`}
     ${m.extra ? m.extra() : ''}
   </div>`;
   document.getElementById('back').addEventListener('click', closeDetail);
 }
 function byAppTable(m){
   const ps = m.unit === 'pct' || m.allTimeOnly ? [] : [['Today', 'today'], ['This week', 'week'], ['Last 30 days', 'last30']];
-  const head = `<tr><th>App</th>${ps.map(([l]) => `<th class="n">${l}</th>`).join('')}<th class="n">${m.periodLabel || 'All time'}</th></tr>`;
+  const head = `<tr><th>App</th>${ps.map(([l]) => `<th class="n">${l}</th>`).join('')}<th class="n">${m.colLabel || m.periodLabel || 'All time'}</th>${m.cellSub ? '<th class="n">Players</th>' : ''}</tr>`;
   const allSplit = allTimeSplit(m);
   const rows = APPS.filter(a => state.app === 'all' || a.id === state.app).map(a =>
-    `<tr><td><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${appColour(a.id)};margin-right:6px"></span>${a.name}</td>${ps.map(([, p]) => `<td class="n">${show(m, m.split(p)[a.id])}</td>`).join('')}<td class="n">${show(m, allSplit[a.id])}</td></tr>`).join('');
+    `<tr><td><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${appColour(a.id)};margin-right:6px"></span>${a.name}</td>${ps.map(([, p]) => `<td class="n">${show(m, m.split(p)[a.id])}</td>`).join('')}<td class="n">${show(m, allSplit[a.id])}</td>${m.cellSub ? `<td class="n">${m.cellSub(a.id) || '–'}</td>` : ''}</tr>`).join('');
   return `<table>${head}${rows}</table>`;
 }
 function barChart(series, apps, opts = {}){
