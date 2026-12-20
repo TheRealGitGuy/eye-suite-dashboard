@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Eye Suite Stats v0.66</title>
+<title>Eye Suite Stats v0.67</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15171b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -151,6 +151,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;padding-right:14px;
 td.n:last-child,th.n:last-child{padding-right:0}
 /* v0.61: long tables scroll in their own box with the header row kept in view */
 .tbl.tall{max-height:75vh;overflow:auto;-webkit-overflow-scrolling:touch}
+th.sortable{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;white-space:nowrap} th.sortable:hover{color:var(--ink)} th.sortable.on{color:var(--accent)}
 .tbl.tall th{position:sticky;top:0;background:var(--panel);z-index:2;box-shadow:0 1px 0 var(--line)}
 .tbl.tall td{white-space:nowrap}
 td.n{white-space:nowrap}
@@ -182,7 +183,7 @@ ul.rules li{margin:0 0 6px}
 <body>
 <div id="gate" class="gate">
   <form id="gateForm" class="gateBox">
-    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.66</span></h1>
+    <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.67</span></h1>
     <p class="sub">Enter the password to view.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" autofocus>
     <button class="btn" type="submit">Unlock</button>
@@ -259,7 +260,7 @@ const GATE_KEY = 'eyestats_unlocked_v1';
 <div class="wrap">
   <header>
     <div>
-      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.66</span></h1>
+      <h1>Eye Suite Stats <span style="font:600 13px var(--sans);color:var(--soft);font-style:normal">v0.67</span></h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
     <div class="controls">
@@ -995,6 +996,11 @@ document.getElementById('main').addEventListener('click', e => {   // v0.9: a da
   if (bar) goToDay(bar.dataset.day);
   const cg = e.target.closest && e.target.closest('[data-cohortgroup] button');   // v0.52: cohort Day / Week
   if (cg) { state.cohortGroup = cg.dataset.v; store.set('cohortGroup', state.cohortGroup); render(); }
+  const st = e.target.closest && e.target.closest('th[data-sortt]');   // v0.67: tap a heading to sort
+  if (st) { const id = st.dataset.sortt, c = Number(st.dataset.col), cur = tblSort(id);
+    const first = st.dataset.num === '1' ? 'desc' : 'asc', second = first === 'desc' ? 'asc' : 'desc';
+    const next = !cur || cur.c !== c ? { c, d: first } : cur.d === first ? { c, d: second } : null;
+    state.tblSort[id] = next; store.set('sort_' + id, next); render(); return; }
   const sp = e.target.closest && e.target.closest('[data-srcper] button');   // v0.44: sources period
   if (sp) { state.srcPer = sp.dataset.v; store.set('srcPer', state.srcPer); render(); }
 });
@@ -1366,15 +1372,15 @@ function daySection(){
         { label: 'Ad offers', n: 1, v: r => fmt(r.offers) }, { label: 'Tapped', n: 1, v: r => fmt(r.offers_tapped) }], apps)}</div>
     <div class="card"><h3>When players started</h3><p class="hint">Each player's first open of the day, by hour (UK time).</p>${barChart(hours, shown, { xLabel: r => r.day + ':00', every: 3 })}${legend(shown)}</div>
     <div class="card"><h3>All opens by hour</h3>${barChart(opensH, shown, { xLabel: r => r.day + ':00', every: 3 })}${legend(shown)}</div>
-    <div class="card"><h3>Players</h3><p class="hint">One row per player and app, in the order they started. No names or device IDs. Minutes = time on screen. Best = longest streak that day. <b>First played</b> = the day they first opened this app; <b>Days</b> = how many days they have played it up to this day; <b>All rounds</b> = rounds up to this day; <b>Interstitial</b> / <b>Rewarded</b> = ads shown to them this day. <b>From day before</b> = opened the app before midnight and kept playing past it, so they have rounds this day but no open (v0.63).</p>
-      ${table([{ label: 'Started', v: r => r.carried_over ? `${esc(r.started)} <span class="sub">from day before</span>` : esc(r.started) }, { label: 'App', v: appCell }, { label: '', v: r => r.is_new ? '<b>New</b>' : 'Returning' },
-        ...(players.some(r => r.first_day !== undefined) ? [{ label: 'First played', v: r => r.first_day ? dayLabel(r.first_day) : '–' }, { label: 'Days', n: 1, v: r => fmt(r.days_played) }] : []),   // v0.58
-        { label: 'Came from', v: r => esc(shortSource(r.source)) }, { label: 'Version', v: r => esc(r.version || '') }, { label: 'Opens', n: 1, v: r => fmt(r.opens) },
-        { label: 'Rounds', n: 1, v: r => fmt(r.rounds) }, ...(players.some(r => r.rounds_total !== undefined) ? [{ label: 'All rounds', n: 1, v: r => fmt(r.rounds_total) }] : []), { label: 'Right', n: 1, v: r => pct(r.correct, r.rounds) },
-        { label: 'Minutes', n: 1, v: r => r.seconds ? num(r.seconds / 60) : '–' }, { label: 'Games', n: 1, v: r => fmt(r.games) },
-        { label: 'From 0', n: 1, v: r => fmt(r.games_from_0) }, { label: 'Best', n: 1, v: r => fmt(r.best_streak) },
-        { label: 'Level', n: 1, v: r => fmt(r.level) }, { label: 'Ad offers', n: 1, v: r => r.offers ? `${fmt(r.offers)}${r.offers_tapped ? ' · ' + fmt(r.offers_tapped) + ' tapped' : ''}` : '–' },
-        ...(players.some(r => r.ads_inter !== undefined) ? [{ label: 'Interstitial', n: 1, v: r => r.ads_inter ? fmt(r.ads_inter) : '–' }, { label: 'Rewarded', n: 1, v: r => r.ads_reward ? fmt(r.ads_reward) : '–' }] : [])], players, 'No players.', { tall: players.length > 12 })}</div>
+    <div class="card"><h3>Players</h3><p class="hint">One row per player and app, in the order they started. <b>Tap a column heading to sort</b> by it (tap again to reverse, a third time for the start order). No names or device IDs. Minutes = time on screen. Best = longest streak that day. <b>First played</b> = the day they first opened this app; <b>Days</b> = how many days they have played it up to this day; <b>All rounds</b> = rounds up to this day; <b>Interstitial</b> / <b>Rewarded</b> = ads shown to them this day. <b>From day before</b> = opened the app before midnight and kept playing past it, so they have rounds this day but no open (v0.63).</p>
+      ${table([{ label: 'Started', s: r => (r.carried_over ? '00:00' : r.started), v: r => r.carried_over ? `${esc(r.started)} <span class="sub">from day before</span>` : esc(r.started) }, { label: 'App', s: r => appName(r.app), v: appCell }, { label: 'New?', s: r => r.is_new ? 'New' : 'Returning', v: r => r.is_new ? '<b>New</b>' : 'Returning' },
+        ...(players.some(r => r.first_day !== undefined) ? [{ label: 'First played', s: r => r.first_day, v: r => r.first_day ? dayLabel(r.first_day) : '–' }, { label: 'Days', n: 1, s: r => r.days_played, v: r => fmt(r.days_played) }] : []),   // v0.58
+        { label: 'Came from', s: r => shortSource(r.source), v: r => esc(shortSource(r.source)) }, { label: 'Version', s: r => (r.version || '').split('.').map(x => x.padStart(4, '0')).join('.'), v: r => esc(r.version || '') }, { label: 'Opens', n: 1, s: r => r.opens, v: r => fmt(r.opens) },
+        { label: 'Rounds', n: 1, s: r => r.rounds, v: r => fmt(r.rounds) }, ...(players.some(r => r.rounds_total !== undefined) ? [{ label: 'All rounds', n: 1, s: r => r.rounds_total, v: r => fmt(r.rounds_total) }] : []), { label: 'Right', n: 1, s: r => r.rounds ? r.correct / r.rounds : null, v: r => pct(r.correct, r.rounds) },
+        { label: 'Minutes', n: 1, s: r => r.seconds || 0, v: r => r.seconds ? num(r.seconds / 60) : '–' }, { label: 'Games', n: 1, s: r => r.games, v: r => fmt(r.games) },
+        { label: 'From 0', n: 1, s: r => r.games_from_0, v: r => fmt(r.games_from_0) }, { label: 'Best', n: 1, s: r => r.best_streak, v: r => fmt(r.best_streak) },
+        { label: 'Level', n: 1, s: r => r.level, v: r => fmt(r.level) }, { label: 'Ad offers', n: 1, s: r => r.offers || 0, v: r => r.offers ? `${fmt(r.offers)}${r.offers_tapped ? ' · ' + fmt(r.offers_tapped) + ' tapped' : ''}` : '–' },
+        ...(players.some(r => r.ads_inter !== undefined) ? [{ label: 'Interstitial', n: 1, s: r => r.ads_inter || 0, v: r => r.ads_inter ? fmt(r.ads_inter) : '–' }, { label: 'Rewarded', n: 1, s: r => r.ads_reward || 0, v: r => r.ads_reward ? fmt(r.ads_reward) : '–' }] : [])], players, 'No players.', { tall: players.length > 12, sortId: 'dayPlayers' })}</div>
   </div></section>`;
 }
 // short install-source labels for the players table (the full ones are in sourceLabel)
@@ -1478,10 +1484,26 @@ function barChart(series, apps, opts = {}){
 }
 function niceStep(max){ const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw || 1))); const n = raw / p; return Math.max(1, (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p); }
 const legend = apps => apps.length > 1 ? `<div class="legend">${apps.map(a => `<span><i style="background:${appColour(a)}"></i>${appName(a)}</span>`).join('')}</div>` : '';
+// v0.67: { sortId: 'name' } makes the column headings tap-to-sort. A column sorts by its s(r)
+// value (numbers high first on the first tap, text A-Z); tap again to reverse, a third time for
+// the original order. The choice is remembered per table.
+function tblSort(id){ state.tblSort = state.tblSort || {}; if (!(id in state.tblSort)) state.tblSort[id] = store.get('sort_' + id, null); return state.tblSort[id]; }
 function table(cols, rows, empty, opts){
   if (!rows.length) return `<div class="empty">${empty || 'Nothing yet.'}</div>`;
+  const sid = opts && opts.sortId, so = sid ? tblSort(sid) : null;
+  if (so && cols[so.c] && cols[so.c].s) {
+    const f = cols[so.c].s, dir = so.d === 'asc' ? 1 : -1;
+    rows = rows.map((r, i) => [r, i]).sort((a, b) => { const x = f(a[0]), y = f(b[0]);
+      const xn = x === null || x === undefined || x === '', yn = y === null || y === undefined || y === '';
+      if (xn || yn) return xn && yn ? a[1] - b[1] : xn ? 1 : -1;
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+      return c ? c * dir : a[1] - b[1]; }).map(a => a[0]);
+  }
+  const th = (c, i) => { if (!sid || !c.s) return `<th class="${c.n ? 'n' : ''}">${c.label}</th>`;
+    const on = so && so.c === i, arrow = on ? (so.d === 'asc' ? ' ▲' : ' ▼') : '';
+    return `<th class="${c.n ? 'n' : ''} sortable${on ? ' on' : ''}" data-sortt="${sid}" data-col="${i}" data-num="${c.n ? 1 : 0}" title="Tap to sort">${c.label || '·'}${arrow}</th>`; };
   // v0.61: { tall: true } = its own scroll box with the header row kept in view
-  return `<div class="tbl${opts && opts.tall ? ' tall' : ''}"><table><tr>${cols.map(c => `<th class="${c.n ? 'n' : ''}">${c.label}</th>`).join('')}</tr>${rows.map(r =>
+  return `<div class="tbl${opts && opts.tall ? ' tall' : ''}"><table><tr>${cols.map(th).join('')}</tr>${rows.map(r =>
     `<tr>${cols.map(c => `<td class="${c.n ? 'n' : ''}">${c.v(r)}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
 const appCell = r => `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${appColour(r.app)};margin-right:6px"></span>${appName(r.app)}`;
