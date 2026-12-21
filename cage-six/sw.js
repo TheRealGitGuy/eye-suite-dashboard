@@ -1,5 +1,6 @@
 // Cage Six service worker — bump VERSION on every release so devices pick up the new files.
-const VERSION = 'cage-six-v1.1';
+// Only deletes its own 'cage-six-v*' caches: other apps on this github.io address share Cache Storage.
+const VERSION = 'cage-six-v1.2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 const FONTS = 'cage-six-fonts';
 
@@ -8,7 +9,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== FONTS).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('cage-six-v') && k !== VERSION).map(k => caches.delete(k))))
     .then(() => self.clients.claim())
     .then(() => self.clients.matchAll().then(cs => cs.forEach(c => c.postMessage({ type: 'offline-ready', version: VERSION })))));
 });
