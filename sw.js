@@ -3,7 +3,7 @@
 // from cache when offline. Only its own 'eyestats-' caches are ever deleted: other
 // apps on this github.io address (e.g. Cage Six) keep their offline copies. Database calls (Supabase) are never cached, so the
 // figures are always live or clearly missing.
-const CACHE = 'eyestats-v0.70';
+const CACHE = 'eyestats-v0.71';
 const SHELL = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png'];
 
